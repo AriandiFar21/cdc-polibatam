@@ -1,22 +1,59 @@
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { dummyLowongan } from '../../data/jobsData';
+import { API_BASE_URL } from '../../config/api';
 
 export default function JobDetailPage() {
     const { id } = useParams();
-    const job = dummyLowongan.find((item) => item.id === parseInt(id));
+    const [job, setJob] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
 
+    useEffect(() => {
+        const fetchJobDetail = async () => {
+            setIsLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/lowongan/${id}`);
+                if (!response.ok) {
+                    throw new Error('Lowongan tidak ditemukan');
+                }
+                const data = await response.json();
+                setJob(data);
+            } catch (error) {
+                console.error('Error fetch detail lowongan:', error);
+                setJob(null);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchJobDetail();
+    }, [id]);
+
+    // 1. State Loading saat mengambil data dari MySQL
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-gray-50 pt-40 pb-20 flex flex-col items-center justify-center font-sans">
+                <div className="w-12 h-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mb-4"></div>
+                <p className="text-sm font-bold text-gray-500">Memuat detail lowongan...</p>
+            </div>
+        );
+    }
+
+    // 2. State jika ID tidak ditemukan di database
     if (!job) {
         return (
-            <div className="min-h-screen pt-40 pb-20 text-center font-sans">
+            <div className="min-h-screen bg-gray-50 pt-40 pb-20 text-center font-sans px-6">
                 <h2 className="text-3xl font-bold text-gray-800 mb-4">Lowongan Tidak Ditemukan</h2>
-                <p className="text-gray-600 mb-8">Maaf, informasi lowongan yang Anda cari tidak tersedia atau sudah kedaluwarsa.</p>
+                <p className="text-gray-600 mb-8">Maaf, informasi lowongan yang Anda cari tidak tersedia atau sudah dihapus.</p>
                 <Link to="/lowongan" className="bg-blue-900 text-white px-6 py-3 rounded-2xl font-bold hover:bg-blue-800 transition-colors">
                     ← Kembali ke Daftar Lowongan
                 </Link>
             </div>
         );
     }
+
+    const isClosed = job.status === 'Tutup';
+    const isLogoUrl = job.logo && /^(https?:\/\/|\/)/.test(job.logo);
 
     return (
         <div className="min-h-screen bg-gray-50 pt-32 pb-24 font-sans">
@@ -38,15 +75,34 @@ export default function JobDetailPage() {
                 >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-gray-100">
                         <div className="flex items-center gap-5">
-                            <div className="w-20 h-20 bg-blue-50 text-blue-900 rounded-3xl flex items-center justify-center font-extrabold text-2xl border border-blue-100 shrink-0 shadow-inner">
-                                {job.logo}
-                            </div>
+                            {isLogoUrl ? (
+                                <img
+                                    src={job.logo}
+                                    alt={job.perusahaan}
+                                    className="w-20 h-20 rounded-3xl object-cover border border-gray-200 shrink-0 shadow-sm"
+                                />
+                            ) : (
+                                <div className="w-20 h-20 bg-blue-50 text-blue-900 rounded-3xl flex items-center justify-center font-extrabold text-2xl border border-blue-100 shrink-0 shadow-inner">
+                                    {job.logo || 'CDC'}
+                                </div>
+                            )}
+
                             <div>
-                                <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold mb-2 ${job.tipe === 'Full-Time' ? 'bg-green-100 text-green-700' :
-                                    job.tipe === 'Internship' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-700'
-                                    }`}>
-                                    {job.tipe} • {job.kategori}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-2 mb-2">
+                                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${job.tipe === 'Full-Time'
+                                        ? 'bg-green-100 text-green-700'
+                                        : job.tipe?.includes('Magang')
+                                            ? 'bg-yellow-100 text-yellow-800'
+                                            : 'bg-purple-100 text-purple-700'
+                                        }`}>
+                                        {job.tipe} • {job.kategori}
+                                    </span>
+
+                                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isClosed ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+                                        }`}>
+                                        {job.status}
+                                    </span>
+                                </div>
                                 <h1 className="text-3xl lg:text-4xl font-extrabold text-blue-950">{job.posisi}</h1>
                                 <p className="text-blue-900 font-semibold text-lg mt-1">{job.perusahaan}</p>
                             </div>
@@ -54,39 +110,58 @@ export default function JobDetailPage() {
 
                         {/* Tombol Aksi Eksternal */}
                         <div className="shrink-0">
-                            <a
-                                href={job.linkEksternal}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-lg text-center flex items-center justify-center gap-3 group"
-                            >
-                                <span>Daftar Sekarang (Eksternal)</span>
-                                <span className="group-hover:translate-x-1 transition-transform">↗</span>
-                            </a>
+                            {isClosed ? (
+                                <button
+                                    disabled
+                                    className="w-full md:w-auto bg-gray-200 text-gray-500 font-bold py-4 px-8 rounded-2xl cursor-not-allowed text-center"
+                                >
+                                    Pendaftaran Ditutup
+                                </button>
+                            ) : (
+                                <a
+                                    href={job.linkEksternal}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-lg text-center flex items-center justify-center gap-3 group"
+                                >
+                                    <span>Daftar Sekarang (Eksternal)</span>
+                                    <span className="group-hover:translate-x-1 transition-transform">↗</span>
+                                </a>
+                            )}
                         </div>
                     </div>
 
                     {/* Quick Meta Info */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 text-sm text-gray-600">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-6 text-sm text-gray-600">
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200">📍</div>
+                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">📍</div>
                             <div>
                                 <p className="text-xs text-gray-400">Lokasi Penempatan</p>
-                                <p className="font-bold text-gray-800">{job.lokasi}</p>
+                                <p className="font-bold text-gray-800">{job.lokasi || 'Sesuai penempatan'}</p>
                             </div>
                         </div>
+
                         <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200">⏳</div>
+                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">🗓️</div>
                             <div>
-                                <p className="text-xs text-gray-400">Batas Akhir Pendaftaran</p>
+                                <p className="text-xs text-gray-400">Periode</p>
+                                <p className="font-bold text-gray-800">{job.periode || 'Sesuai ketentuan'}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">👥</div>
+                            <div>
+                                <p className="text-xs text-gray-400">Kuota Kebutuhan</p>
+                                <p className="font-bold text-gray-800">{job.kuota || 'Tidak dibatasi'}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">⏳</div>
+                            <div>
+                                <p className="text-xs text-gray-400">Batas Pendaftaran</p>
                                 <p className="font-bold text-red-600">{job.batas}</p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200">🏛️</div>
-                            <div>
-                                <p className="text-xs text-gray-400">Status Kemitraan</p>
-                                <p className="font-bold text-green-700">Mitra Resmi Polibatam</p>
                             </div>
                         </div>
                     </div>
@@ -95,64 +170,47 @@ export default function JobDetailPage() {
                 {/* Content Details Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-                    {/* Left Column: Deskripsi & Kualifikasi */}
+                    {/* Left Column: Deskripsi & Kualifikasi (Paragraf sesuai database) */}
                     <div className="lg:col-span-2 space-y-8">
-
-                        {/* Tentang Perusahaan */}
                         <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
                             <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                                <span className="text-yellow-500">//</span> Tentang Perusahaan
+                                <span className="text-yellow-500">//</span> Deskripsi Pekerjaan
                             </h2>
-                            <p className="text-gray-600 leading-relaxed">{job.deskripsiPerusahaan}</p>
+                            <p className="text-gray-600 leading-relaxed whitespace-pre-line">
+                                {job.deskripsi}
+                            </p>
                         </div>
 
-                        {/* Deskripsi Pekerjaan */}
-                        <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
-                            <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                                <span className="text-yellow-500">//</span> Deskripsi Pekerjaan & Tanggung Jawab
-                            </h2>
-                            <ul className="space-y-3">
-                                {job.deskripsiPekerjaan.map((desc, idx) => (
-                                    <li key={idx} className="flex items-start gap-3 text-gray-600">
-                                        <span className="w-2 h-2 rounded-full bg-blue-900 mt-2 shrink-0"></span>
-                                        <span>{desc}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-
-                        {/* Kualifikasi */}
                         <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
                             <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
                                 <span className="text-yellow-500">//</span> Kualifikasi Kandidat
                             </h2>
-                            <ul className="space-y-3">
-                                {job.kualifikasi.map((qual, idx) => (
-                                    <li key={idx} className="flex items-start gap-3 text-gray-600">
-                                        <span className="w-2 h-2 rounded-full bg-yellow-500 mt-2 shrink-0"></span>
-                                        <span>{qual}</span>
-                                    </li>
-                                ))}
-                            </ul>
+                            <p className="text-gray-600 leading-relaxed whitespace-pre-line">
+                                {job.kualifikasi}
+                            </p>
                         </div>
-
                     </div>
 
-                    {/* Right Column: Benefit & Info Tambahan */}
+                    {/* Right Column: Info Portal & Tautan */}
                     <div className="space-y-8">
-
                         <div className="bg-blue-950 text-white rounded-3xl p-8 shadow-lg relative overflow-hidden">
                             <div className="absolute -right-10 -bottom-10 text-8xl font-black text-blue-900/40 select-none pointer-events-none">
                                 CDC
                             </div>
-                            <h2 className="text-lg font-bold mb-4 text-yellow-400 relative z-10">Benefit & Fasilitas</h2>
-                            <ul className="space-y-3 relative z-10">
-                                {job.benefit.map((ben, idx) => (
-                                    <li key={idx} className="flex items-start gap-3 text-sm text-blue-100">
-                                        <svg className="w-5 h-5 text-yellow-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
-                                        <span>{ben}</span>
-                                    </li>
-                                ))}
+                            <h2 className="text-lg font-bold mb-4 text-yellow-400 relative z-10">Ringkasan Program</h2>
+                            <ul className="space-y-3 text-sm text-blue-100 relative z-10">
+                                <li className="flex justify-between border-b border-blue-900 pb-2">
+                                    <span className="text-blue-300">Tipe:</span>
+                                    <span className="font-bold text-white">{job.tipe}</span>
+                                </li>
+                                <li className="flex justify-between border-b border-blue-900 pb-2">
+                                    <span className="text-blue-300">Bidang:</span>
+                                    <span className="font-bold text-white">{job.kategori}</span>
+                                </li>
+                                <li className="flex justify-between">
+                                    <span className="text-blue-300">Status:</span>
+                                    <span className="font-bold text-yellow-400">{job.status}</span>
+                                </li>
                             </ul>
                         </div>
 
@@ -162,16 +220,17 @@ export default function JobDetailPage() {
                             <p className="text-xs text-gray-500 leading-relaxed mb-6">
                                 Portal Career Development Center (CDC) Politeknik Negeri Batam tidak memungut biaya apapun dalam proses penyaluran kerja dan tidak menyediakan sistem lamaran internal. Seluruh proses pendaftaran dilakukan melalui tautan eksternal perusahaan mitra resmi.
                             </p>
-                            <a
-                                href={job.linkEksternal}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block w-full bg-yellow-400 hover:bg-yellow-500 text-blue-950 font-bold py-3 px-4 rounded-2xl text-center text-sm transition-colors shadow-sm"
-                            >
-                                Kunjungi Tautan Pendaftaran ↗
-                            </a>
+                            {!isClosed && (
+                                <a
+                                    href={job.linkEksternal}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="block w-full bg-yellow-400 hover:bg-yellow-500 text-blue-950 font-bold py-3 px-4 rounded-2xl text-center text-sm transition-colors shadow-sm"
+                                >
+                                    Kunjungi Tautan Pendaftaran ↗
+                                </a>
+                            )}
                         </div>
-
                     </div>
 
                 </div>

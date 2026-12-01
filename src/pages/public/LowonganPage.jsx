@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { dummyLowongan } from '../../data/jobsData';
+import { API_BASE_URL } from '../../config/api';
 
-// Konfigurasi Animasi
 const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: 'easeOut' } },
@@ -15,20 +14,41 @@ const staggerContainer = {
 };
 
 export default function LowonganPage() {
+    const [lowonganList, setLowonganList] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("Semua");
 
-    // State untuk Fitur (Loading, Network Error, & Input Error)
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [isError, setIsError] = useState(false);
     const [searchError, setSearchError] = useState("");
 
-    // Fungsi Handler Input Pencarian + Validasi Otomatis (Merah saat ada simbol)
+    // Ambil data lowongan aktif dari backend MySQL
+    const fetchLowongan = async () => {
+        setIsLoading(true);
+        setIsError(false);
+        try {
+            const response = await fetch(`${API_BASE_URL}/lowongan?status=Aktif`);
+            if (!response.ok) {
+                throw new Error('Gagal mengambil data lowongan');
+            }
+            const data = await response.json();
+            setLowonganList(data);
+        } catch (error) {
+            console.error('Error fetch lowongan:', error);
+            setIsError(true);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchLowongan();
+    }, []);
+
     const handleSearchChange = (e) => {
         const value = e.target.value;
         setSearchTerm(value);
 
-        // Validasi: jika mengandung simbol khusus
         const invalidPattern = /[@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/;
         if (invalidPattern.test(value)) {
             setSearchError("Format pencarian tidak valid (tidak boleh pakai simbol)");
@@ -37,16 +57,7 @@ export default function LowonganPage() {
         }
     };
 
-    // Fungsi simulasi muat ulang data (Retry Action)
-    const handleRetry = () => {
-        setIsError(false);
-        setIsLoading(true);
-        setTimeout(() => {
-            setIsLoading(false);
-        }, 1200);
-    };
-
-    const filteredJobs = dummyLowongan.filter((job) => {
+    const filteredJobs = lowonganList.filter((job) => {
         const matchesSearch = job.posisi.toLowerCase().includes(searchTerm.toLowerCase()) ||
             job.perusahaan.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesCategory = selectedCategory === "Semua" || job.kategori === selectedCategory;
@@ -79,7 +90,6 @@ export default function LowonganPage() {
                     initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
                     className="bg-white p-6 rounded-3xl shadow-sm border border-gray-200 mb-12 flex flex-col md:flex-row gap-4 items-center justify-between"
                 >
-                    {/* Search Input Container dengan State Merah/Error */}
                     <div className="relative w-full md:w-96">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
@@ -96,7 +106,6 @@ export default function LowonganPage() {
                                 }`}
                         />
 
-                        {/* Ikon Peringatan saat Error Input */}
                         {searchError && (
                             <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-red-500">
                                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -105,7 +114,6 @@ export default function LowonganPage() {
                             </span>
                         )}
 
-                        {/* Pesan Teks Error Merah di Bawah Input */}
                         {searchError && (
                             <p className="text-red-500 text-xs mt-1.5 ml-2 font-semibold flex items-center gap-1">
                                 <span>{searchError}</span>
@@ -131,7 +139,6 @@ export default function LowonganPage() {
 
                 {/* CONDITIONAL RENDERING: LOADING, ERROR, EMPTY, ATAU GRID DATA */}
                 {isLoading ? (
-                    /* 1. LOADING STATE (Skeleton List + Spinner Biru) */
                     <div className="space-y-8">
                         <div className="flex justify-center my-4">
                             <div className="w-10 h-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin"></div>
@@ -159,7 +166,6 @@ export default function LowonganPage() {
                         </div>
                     </div>
                 ) : isError ? (
-                    /* 2. ERROR STATE (Teks Kesalahan Jaringan + Tombol Muat Ulang) */
                     <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
                         <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
                             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -167,16 +173,15 @@ export default function LowonganPage() {
                             </svg>
                         </div>
                         <h3 className="text-xl font-bold text-gray-900 mb-2">Terjadi kesalahan jaringan.</h3>
-                        <p className="text-gray-500 font-medium mb-6">Coba lagi nanti.</p>
+                        <p className="text-gray-500 font-medium mb-6">Pastikan server backend berjalan dan coba lagi.</p>
                         <button
-                            onClick={handleRetry}
+                            onClick={fetchLowongan}
                             className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md"
                         >
                             Muat Ulang
                         </button>
                     </div>
                 ) : filteredJobs.length > 0 ? (
-                    /* 3. NORMAL STATE (Grid Kartu Lowongan) */
                     <motion.div
                         initial="hidden" animate="visible" variants={staggerContainer}
                         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
@@ -190,10 +195,10 @@ export default function LowonganPage() {
                                 <div>
                                     <div className="flex justify-between items-start mb-6">
                                         <div className="w-14 h-14 bg-blue-50 text-blue-900 rounded-2xl flex items-center justify-center font-extrabold text-lg border border-blue-100">
-                                            {job.logo}
+                                            {job.logo || 'CDC'}
                                         </div>
                                         <span className={`px-3 py-1 rounded-full text-xs font-bold ${job.tipe === 'Full-Time' ? 'bg-green-100 text-green-700' :
-                                            job.tipe === 'Internship' ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-700'
+                                            job.tipe?.includes('Magang') ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-700'
                                             }`}>
                                             {job.tipe}
                                         </span>
@@ -203,10 +208,12 @@ export default function LowonganPage() {
                                     <p className="text-blue-900 font-semibold text-sm mb-4">{job.perusahaan}</p>
 
                                     <div className="space-y-2 text-xs text-gray-500 mb-6">
-                                        <p className="flex items-center gap-2">
-                                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                                            <span>{job.lokasi}</span>
-                                        </p>
+                                        {job.lokasi && (
+                                            <p className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                                <span>{job.lokasi}</span>
+                                            </p>
+                                        )}
                                         <p className="flex items-center gap-2">
                                             <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                             <span>Batas: <strong className="text-gray-700">{job.batas}</strong></span>
@@ -214,7 +221,6 @@ export default function LowonganPage() {
                                     </div>
                                 </div>
 
-                                {/* Tombol ke Halaman Detail */}
                                 <div className="pt-6 border-t border-gray-100">
                                     <Link
                                         to={`/lowongan/${job.id}`}
@@ -228,7 +234,6 @@ export default function LowonganPage() {
                         ))}
                     </motion.div>
                 ) : (
-                    /* 4. EMPTY STATE */
                     <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
                         <div className="w-16 h-16 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto mb-4">
                             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">

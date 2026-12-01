@@ -1,730 +1,481 @@
-import React, { useState, useMemo } from 'react';
-import Header from '../../Admin/Header';   // Import Header Reusable
-import Sidebar from '../../Admin/Sidebar'; // Import Sidebar Reusable
-import { 
-  Briefcase, CheckCircle2, AlertCircle, Search, Plus, 
-  ExternalLink, ChevronLeft, ChevronRight, Eye, Pencil, Trash2, 
-  X, MapPin, Globe, AlignLeft
+import React, { useState, useEffect, useMemo } from 'react';
+import Header from '../../Admin/Header';
+import Sidebar from '../../Admin/Sidebar';
+import { API_BASE_URL } from '../../config/api';
+import {
+  Briefcase, CheckCircle2, AlertCircle, Search, Plus, ExternalLink,
+  ChevronLeft, ChevronRight, Eye, Pencil, Trash2, X, Copy, RefreshCw, Check
 } from 'lucide-react';
 
+const TIPE_LIST = ['Full-Time', 'Magang Kerja Sama', 'Magang Mandiri', 'Contract'];
+const KATEGORI_LIST = ['IT & Software', 'Engineering', 'Administration', 'Creative', 'Manufacturing'];
+const INPUT_CLS = 'w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500';
+const SELECT_CLS = 'bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+const EMPTY_FORM = {
+  id: null, posisi: '', perusahaan: '', logo: '', kategori: 'IT & Software',
+  tipe: 'Full-Time', lokasi: '', deskripsi: '', kualifikasi: '',
+  periode: 'Sesuai ketentuan perusahaan', kuota: '', batas: '', linkEksternal: '', status: 'Aktif'
+};
+
 export default function KelolaLowongan() {
-  // 1. Initial State Data Lowongan (Kualifikasi, IPK, dan Gaji digabung ke dalam Deskripsi)
-  const [lowonganData, setLowonganData] = useState([
-    {
-      id: 1,
-      judul: 'Senior Frontend Engineer',
-      perusahaan: 'PT Pegatron Technology Batam',
-      lokasi: 'Batamindo Industrial Park',
-      subLokasi: 'Muka Kuning • On-Site',
-      deskripsi: 'Tanggung Jawab:\n• Mengembangkan antarmuka web yang responsif dan interaktif menggunakan React.js dan Tailwind CSS.\n• Berkolaborasi dengan tim UI/UX Designer untuk menerjemahkan desain wireframe menjadi kode frontend yang bersih.\n\nPersyaratan:\n• Pendidikan minimal D3/D4 Teknik Informatika, Sistem Informasi, atau bidang terkait.\n• Menguasai JavaScript (ES6+), React.js, HTML5, CSS3/Tailwind CSS.\n• Minimal IPK 3.25',
-      link: 'https://careers.pegatroncorp.com',
-      status: 'Aktif',
-      img: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&q=80&w=150'
-    },
-    {
-      id: 2,
-      judul: 'Junior Mechanical Drafter',
-      perusahaan: 'PT McDermott Indonesia',
-      lokasi: 'Kawasan Industri Batu Ampar',
-      subLokasi: 'Batu Ampar • Yard',
-      deskripsi: 'Tanggung Jawab:\n• Membuat gambar teknik atau drafting untuk struktur mekanikal perkapalan.\n• Membantu insinyur senior dalam perhitungan spesifikasi material proyek.\n\nPersyaratan:\n• Lulusan D3/D4 Teknik Mesin.\n• Mampu mengoperasikan AutoCAD 2D/3D dan SolidWorks.\n• Minimal IPK 3.00',
-      link: 'https://mcdermott.myworkdayjobs.com',
-      status: 'Aktif',
-      img: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=150'
-    },
-    {
-      id: 3,
-      judul: 'Quality Assurance Specialist',
-      perusahaan: 'PT Infineon Technologies Batam',
-      lokasi: 'Batamindo Industrial Park',
-      subLokasi: 'Muka Kuning • Cleanroom',
-      deskripsi: 'Melakukan inspeksi kualitas pada komponen semikonduktor serta memastikan semua produk memenuhi standar ISO dan spesifikasi klien.\n\nKualifikasi:\n• D3/D4 Teknik Elektro atau Mekatronika (Min IPK 3.10).\n• Memahami konsep Quality Control (QC) dan jaminan mutu industri manufaktur.\n• Teliti dan mampu bekerja dalam ruangan cleanroom.',
-      link: 'https://infineon.com/careers',
-      status: 'Aktif',
-      img: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&q=80&w=150'
-    },
-    {
-      id: 4,
-      judul: 'Piping Stress Analysis Engineer',
-      perusahaan: 'PT Bredero Shaw Indonesia',
-      lokasi: 'Kabil Integrated Estate',
-      subLokasi: 'Kabil',
-      deskripsi: 'Tanggung Jawab:\n• Melakukan analisis tegangan pada sistem perpipaan untuk instalasi lepas pantai (offshore).\n• Memastikan desain pipa aman dari tekanan internal dan eksternal.\n\nPersyaratan Khusus:\n• S1 Teknik Mesin atau Perkapalan.\n• Pengalaman minimal 1 tahun di bidang analisis perpipaan.\n• Menguasai software Caesar II atau AutoPIPE.',
-      link: '#',
-      status: 'Ditutup',
-      img: 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?auto=format&fit=crop&q=80&w=150'
-    }
-  ]);
+  const [lowonganData, setLowonganData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [toast, setToast] = useState(null);
 
-  // 2. Filter & Pagination State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Semua');
-  const [kawasanFilter, setKawasanFilter] = useState('Semua');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  // Filter & Pagination
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState({ status: 'Semua', tipe: 'Semua', kategori: 'Semua' });
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
-  // 3. Modal States
-  const [isAddEditOpen, setIsAddEditOpen] = useState(false);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [selectedItem, setSelectedItem] = useState(null);
+  // 1 State Terpadu untuk Semua Modal ('form' | 'detail' | 'delete' | null)
+  const [modal, setModal] = useState({ type: null, isEdit: false, item: null });
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
-  // 4. Form State (Disesuaikan, tanpa kualifikasi, ipk, dan gaji)
-  const emptyForm = {
-    id: null,
-    judul: '',
-    perusahaan: '',
-    lokasi: '',
-    subLokasi: '',
-    deskripsi: '',
-    link: '',
-    status: 'Aktif',
-    img: ''
+  const notify = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
   };
-  const [formData, setFormData] = useState(emptyForm);
 
-  // 5. Computed Stats Cards
-  const totalLowongan = lowonganData.length;
-  const totalAktif = lowonganData.filter(d => d.status === 'Aktif').length;
-  const totalDitutup = lowonganData.filter(d => d.status === 'Ditutup').length;
+  const fetchLowongan = async () => {
+    setIsLoading(true);
+    setFetchError('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/lowongan`);
+      if (!res.ok) throw new Error('Gagal memuat data dari server.');
+      setLowonganData(await res.json());
+    } catch (err) {
+      setFetchError('Gagal terhubung ke backend (port 5050). Pastikan Express & MySQL XAMPP berjalan.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-  // 6. Handling Filtering
+  useEffect(() => { fetchLowongan(); }, []);
+
+  // Filtering & Pagination
   const filteredData = useMemo(() => {
-    return lowonganData.filter((item) => {
-      const query = searchQuery.toLowerCase();
-      const matchSearch = 
-        item.judul.toLowerCase().includes(query) ||
-        item.perusahaan.toLowerCase().includes(query) ||
-        item.deskripsi.toLowerCase().includes(query);
+    const q = search.toLowerCase();
+    return lowonganData.filter((d) =>
+      ((d.posisi || '').toLowerCase().includes(q) ||
+        (d.perusahaan || '').toLowerCase().includes(q) ||
+        (d.lokasi || '').toLowerCase().includes(q)) &&
+      (filters.status === 'Semua' || d.status === filters.status) &&
+      (filters.tipe === 'Semua' || d.tipe === filters.tipe) &&
+      (filters.kategori === 'Semua' || d.kategori === filters.kategori)
+    );
+  }, [lowonganData, search, filters]);
 
-      const matchStatus = statusFilter === 'Semua' ? true : item.status === statusFilter;
-      const matchKawasan = kawasanFilter === 'Semua' ? true : item.lokasi.toLowerCase().includes(kawasanFilter.toLowerCase());
+  const totalPages = Math.ceil(filteredData.length / perPage) || 1;
+  const paginatedData = filteredData.slice((page - 1) * perPage, page * perPage);
 
-      return matchSearch && matchStatus && matchKawasan;
-    });
-  }, [lowonganData, searchQuery, statusFilter, kawasanFilter]);
+  const totalAktif = lowonganData.filter((d) => d.status === 'Aktif').length;
+  const statsCards = [
+    { label: 'TOTAL LOWONGAN', val: lowonganData.length, sub: 'posisi', icon: Briefcase, color: 'bg-blue-50 text-blue-600' },
+    { label: 'AKTIF TAYANG', val: totalAktif, sub: `${lowonganData.length ? Math.round((totalAktif / lowonganData.length) * 100) : 0}% aktif`, icon: CheckCircle2, color: 'bg-emerald-50 text-emerald-600' },
+    { label: 'PENDAFTARAN TUTUP', val: lowonganData.length - totalAktif, sub: 'arsip', icon: AlertCircle, color: 'bg-red-50 text-red-600' },
+  ];
 
-  // 7. Handling Pagination
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage) || 1;
-  const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredData.slice(start, start + itemsPerPage);
-  }, [filteredData, currentPage, itemsPerPage]);
-
-  // --- CRUD HANDLERS ---
-  const handleOpenAddModal = () => {
-    setIsEditMode(false);
-    setFormData(emptyForm);
-    setIsAddEditOpen(true);
-  };
-
-  const handleOpenEditModal = (item) => {
-    setIsEditMode(true);
-    setFormData({ ...item });
-    setIsAddEditOpen(true);
-  };
-
-  const handleOpenDetailModal = (item) => {
-    setSelectedItem(item);
-    setIsDetailOpen(true);
-  };
-
-  const handleOpenDeleteModal = (item) => {
-    setSelectedItem(item);
-    setIsDeleteOpen(true);
-  };
-
-  const handleFormChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleFormSubmit = (e) => {
-    e.preventDefault();
-    if (isEditMode) {
-      // UPDATE
-      setLowonganData(prev =>
-        prev.map(item => (item.id === formData.id ? { ...formData } : item))
-      );
+  // Modal Triggers (Tambah, Edit, Duplikat)
+  const openFormModal = (item = null, isDuplicate = false) => {
+    if (!item) {
+      setFormData(EMPTY_FORM);
+      setModal({ type: 'form', isEdit: false, item: null });
     } else {
-      // CREATE
-      const newItem = {
-        ...formData,
-        id: Date.now(),
-        img: formData.img.trim() || 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&q=80&w=150'
-      };
-      setLowonganData(prev => [newItem, ...prev]);
-    }
-    setIsAddEditOpen(false);
-  };
-
-  const handleDeleteConfirm = () => {
-    if (selectedItem) {
-      setLowonganData(prev => prev.filter(item => item.id !== selectedItem.id));
-      setIsDeleteOpen(false);
-      setSelectedItem(null);
+      setFormData({
+        ...EMPTY_FORM, ...item,
+        id: isDuplicate ? null : item.id,
+        posisi: isDuplicate ? `${item.posisi} (Batch Baru)` : item.posisi,
+        lokasi: item.lokasi || '',
+        kuota: item.kuota || '',
+        status: isDuplicate ? 'Aktif' : item.status
+      });
+      setModal({ type: 'form', isEdit: !isDuplicate, item });
+      if (isDuplicate) notify('Data disalin ke formulir baru.');
     }
   };
 
-  // Helper Warna Badge
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'Aktif':
-        return <span className="bg-emerald-50 text-emerald-600 border border-emerald-200 font-bold text-xs px-2.5 py-1 rounded-full">Aktif</span>;
-      case 'Ditutup':
-        return <span className="bg-slate-100 text-slate-500 border border-slate-200 font-medium text-xs px-2.5 py-1 rounded-full">Ditutup</span>;
-      default:
-        return null;
+  // CRUD Handlers
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    const payload = {
+      ...formData,
+      logo: formData.logo.trim() || formData.perusahaan.slice(0, 3).toUpperCase() || 'CDC',
+      periode: formData.periode.trim() || 'Sesuai ketentuan perusahaan',
+      lokasi: formData.lokasi.trim() || null,
+      kuota: formData.kuota.trim() || null,
+    };
+
+    try {
+      const url = modal.isEdit ? `${API_BASE_URL}/lowongan/${formData.id}` : `${API_BASE_URL}/lowongan`;
+      const res = await fetch(url, {
+        method: modal.isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('Gagal menyimpan data lowongan.');
+      await fetchLowongan();
+      setModal({ type: null, isEdit: false, item: null });
+      notify(modal.isEdit ? 'Lowongan berhasil diperbarui!' : 'Lowongan baru berhasil ditambahkan!');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const handleToggleStatus = async (item) => {
+    const newStatus = item.status === 'Aktif' ? 'Tutup' : 'Aktif';
+    try {
+      const res = await fetch(`${API_BASE_URL}/lowongan/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...item, status: newStatus }),
+      });
+      if (!res.ok) throw new Error();
+      setLowonganData((prev) => prev.map((r) => (r.id === item.id ? { ...r, status: newStatus } : r)));
+      notify(`Status diubah menjadi ${newStatus}.`);
+    } catch {
+      notify('Gagal mengubah status.', 'error');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!modal.item) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/lowongan/${modal.item.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setLowonganData((prev) => prev.filter((r) => r.id !== modal.item.id));
+      setModal({ type: null, isEdit: false, item: null });
+      notify('Lowongan berhasil dihapus.');
+    } catch {
+      notify('Gagal menghapus data.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderLogo = (logo, perusahaan) => {
+    const isUrl = logo && /^(https?:\/\/|\/)/.test(logo);
+    return isUrl ? (
+      <img src={logo} alt={perusahaan} className="w-10 h-10 rounded-xl object-cover border border-slate-200 flex-shrink-0" />
+    ) : (
+      <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1b439c] border border-blue-100 flex items-center justify-center font-extrabold text-xs flex-shrink-0">
+        {logo || perusahaan?.slice(0, 3).toUpperCase() || 'CDC'}
+      </div>
+    );
   };
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 font-sans text-slate-800">
-      
-      {/* HEADER DI ATAS */}
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white ${toast.type === 'error' ? 'bg-red-600' : 'bg-slate-900'}`}>
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <Check className="w-4 h-4 text-emerald-400" />}
+          <span>{toast.message}</span>
+        </div>
+      )}
+
       <Header />
-
-      {/* CONTAINER UNTUK SIDEBAR & KONTEN */}
       <div className="flex flex-1">
-        
-        {/* SIDEBAR DI KIRI */}
         <Sidebar />
-
-        {/* KONTEN UTAMA DI KANAN */}
         <main className="flex-1 p-6 space-y-6 overflow-y-auto w-full">
-          
-          {/* Ringkasan Kartu Indikator Utama */}
+
+          {/* Stats Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">TOTAL LOWONGAN</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalLowongan} <span className="text-xs font-normal text-slate-500">posisi</span></p>
+            {statsCards.map(({ label, val, sub, icon: Icon, color }, i) => (
+              <div key={i} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase">{label}</p>
+                  <p className="text-2xl font-black text-slate-900 mt-0.5">{val} <span className="text-xs font-normal text-slate-500">{sub}</span></p>
+                </div>
+                <div className={`p-2.5 rounded-lg ${color}`}><Icon className="w-5 h-5" /></div>
               </div>
-              <div className="p-2.5 bg-blue-50 text-blue-600 rounded-lg">
-                <Briefcase className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">AKTIF TAYANG</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalAktif} <span className="text-xs font-bold text-emerald-600">({totalLowongan ? ((totalAktif/totalLowongan)*100).toFixed(0) : 0}%)</span></p>
-              </div>
-              <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-lg">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">PENDAFTARAN DITUTUP</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalDitutup} <span className="text-xs font-medium text-slate-500">arsip</span></p>
-              </div>
-              <div className="p-2.5 bg-red-50 text-red-600 rounded-lg">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* Section Header & Button Tambah */}
+          {/* Page Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <p className="text-xs font-semibold text-slate-400">CDC Polibatam &gt; Manajemen Lowongan &gt; <span className="text-blue-600">Daftar Lowongan Karir</span></p>
-              <h1 className="text-2xl font-black text-slate-900 mt-1">Daftar Lowongan Karir</h1>
-              <p className="text-xs text-slate-500">Informasi Lowongan Karir Politeknik Negeri Batam &amp; Mitra Industri Terverifikasi</p>
+              <p className="text-xs font-semibold text-slate-400">CDC Polibatam &gt; <span className="text-blue-600">Informasi Lowongan &amp; Magang</span></p>
+              <h1 className="text-2xl font-black text-slate-900 mt-1">Kelola Lowongan Kerja &amp; Magang</h1>
             </div>
-            <button 
-              type="button" 
-              onClick={handleOpenAddModal}
-              className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Lowongan</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={fetchLowongan} className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold px-3 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer">
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /><span>Refresh</span>
+              </button>
+              <button onClick={() => openFormModal()} className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
+                <Plus className="w-4 h-4" /><span>Tambah Lowongan</span>
+              </button>
+            </div>
           </div>
 
-          {/* Filter & Control Bar */}
-          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="relative flex-1 w-full">
+          {/* Filter Bar */}
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row gap-3">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
-                type="text"
-                placeholder="Cari posisi lowongan, perusahaan, atau detail deskripsi..."
-                value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                type="text" placeholder="Cari posisi, perusahaan, atau lokasi..." value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-
-            <div className="flex items-center space-x-2 w-full md:w-auto">
-              <select 
-                value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-                className="bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="Semua">Semua Status</option>
-                <option value="Aktif">Aktif Tayang</option>
-                <option value="Ditutup">Pendaftaran Ditutup</option>
+            <div className="flex flex-wrap gap-2">
+              <select value={filters.tipe} onChange={(e) => { setFilters({ ...filters, tipe: e.target.value }); setPage(1); }} className={SELECT_CLS}>
+                <option value="Semua">Semua Tipe</option>
+                {TIPE_LIST.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-
-              <select 
-                value={kawasanFilter}
-                onChange={(e) => { setKawasanFilter(e.target.value); setCurrentPage(1); }}
-                className="bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="Semua">Semua Kawasan</option>
-                <option value="Batamindo">Batamindo Industrial Park</option>
-                <option value="Kabil">Kabil Integrated Estate</option>
-                <option value="Panbil">Panbil Industrial Estate</option>
-                <option value="Batu Ampar">Kawasan Industri Batu Ampar</option>
+              <select value={filters.kategori} onChange={(e) => { setFilters({ ...filters, kategori: e.target.value }); setPage(1); }} className={SELECT_CLS}>
+                <option value="Semua">Semua Kategori</option>
+                {KATEGORI_LIST.map((k) => <option key={k} value={k}>{k}</option>)}
+              </select>
+              <select value={filters.status} onChange={(e) => { setFilters({ ...filters, status: e.target.value }); setPage(1); }} className={SELECT_CLS}>
+                <option value="Semua">Semua Status</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Tutup">Tutup</option>
               </select>
             </div>
           </div>
 
-          {/* Tabel Data Lowongan */}
+          {fetchError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-2xl flex items-center justify-between text-xs font-semibold">
+              <span>{fetchError}</span>
+              <button onClick={fetchLowongan} className="px-3 py-1.5 bg-red-600 text-white rounded-lg font-bold">Coba Lagi</button>
+            </div>
+          )}
+
+          {/* Table */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-400 font-bold uppercase border-b border-slate-100">
                   <tr>
-                    <th className="p-4 w-[28%]">LOWONGAN &amp; PERUSAHAAN</th>
-                    <th className="p-4 w-[18%]">LOKASI</th>
-                    <th className="p-4 w-[25%]">DESKRIPSI PEKERJAAN</th>
-                    <th className="p-4">PORTAL EKSTERNAL</th>
+                    <th className="p-4">LOWONGAN &amp; PERUSAHAAN</th>
+                    <th className="p-4">TIPE &amp; KATEGORI</th>
+                    <th className="p-4">LOKASI &amp; BATAS</th>
+                    <th className="p-4">LINK / POSTER</th>
                     <th className="p-4 text-center">STATUS</th>
                     <th className="p-4 text-center">AKSI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {paginatedData.length > 0 ? (
+                  {isLoading ? (
+                    <tr><td colSpan="6" className="p-8 text-center text-slate-400">Memuat data dari MySQL...</td></tr>
+                  ) : paginatedData.length > 0 ? (
                     paginatedData.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="p-4 flex items-center space-x-3">
-                          <img 
-                            src={item.img} 
-                            alt={item.perusahaan} 
-                            className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-100 bg-slate-50" 
-                            onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&q=80&w=150'; }}
-                          />
+                      <tr key={item.id} className="hover:bg-slate-50/80">
+                        <td className="p-4 flex items-center gap-3">
+                          {renderLogo(item.logo, item.perusahaan)}
                           <div>
-                            <p className="font-bold text-slate-900 text-sm">{item.judul}</p>
-                            <p className="text-xs text-slate-500 font-semibold">{item.perusahaan}</p>
+                            <p className="font-bold text-slate-900 text-sm">{item.posisi}</p>
+                            <p className="text-slate-500">{item.perusahaan}</p>
                           </div>
                         </td>
                         <td className="p-4">
-                          <p className="font-bold text-slate-800">{item.lokasi || '-'}</p>
-                          <p className="text-[11px] text-slate-400">{item.subLokasi || '-'}</p>
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${item.tipe === 'Full-Time' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                            {item.tipe}
+                          </span>
+                          <p className="text-[11px] text-slate-500 mt-1">{item.kategori}</p>
                         </td>
                         <td className="p-4">
-                          <p className="text-slate-600 line-clamp-2">{item.deskripsi || '-'}</p>
+                          <p className="font-semibold text-slate-700">{item.lokasi || 'Tidak dicantumkan'}</p>
+                          <p className="text-[11px] text-slate-400">Batas: {item.batas}</p>
                         </td>
                         <td className="p-4">
-                          {item.status !== 'Ditutup' && item.link && item.link !== '#' ? (
-                            <a 
-                              href={item.link} 
-                              target="_blank" 
-                              rel="noreferrer" 
-                              className="text-blue-600 hover:underline flex items-center space-x-1 font-semibold"
-                            >
-                              <span className="truncate max-w-[140px]">{item.link.replace(/^https?:\/\//, '')}</span>
-                              <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                            </a>
-                          ) : (
-                            <span className="text-slate-400 italic">Pendaftaran ditutup</span>
-                          )}
+                          <a href={item.linkEksternal} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline flex items-center gap-1 font-semibold">
+                            <span className="truncate max-w-[130px]">{item.linkEksternal?.replace(/^https?:\/\//, '')}</span>
+                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                          </a>
                         </td>
                         <td className="p-4 text-center">
-                          {getStatusBadge(item.status)}
+                          <button
+                            onClick={() => handleToggleStatus(item)} title="Klik untuk ubah status"
+                            className={`px-3 py-1 rounded-full font-bold border cursor-pointer ${item.status === 'Aktif' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
+                          >
+                            {item.status}
+                          </button>
                         </td>
                         <td className="p-4 text-center">
-                          <div className="flex items-center justify-center space-x-1">
-                            <button 
-                              type="button" 
-                              title="Lihat Detail"
-                              onClick={() => handleOpenDetailModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button 
-                              type="button" 
-                              title="Edit Lowongan"
-                              onClick={() => handleOpenEditModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button 
-                              type="button" 
-                              title="Hapus Lowongan"
-                              onClick={() => handleOpenDeleteModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                          <div className="flex items-center justify-center gap-1">
+                            <button onClick={() => setModal({ type: 'detail', item })} title="Detail" className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"><Eye className="w-4 h-4" /></button>
+                            <button onClick={() => openFormModal(item)} title="Edit" className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 cursor-pointer"><Pencil className="w-4 h-4" /></button>
+                            <button onClick={() => openFormModal(item, true)} title="Duplikat" className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"><Copy className="w-4 h-4" /></button>
+                            <button onClick={() => setModal({ type: 'delete', item })} title="Hapus" className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
                           </div>
                         </td>
                       </tr>
                     ))
                   ) : (
-                    <tr>
-                      <td colSpan="6" className="p-8 text-center text-slate-400">
-                        Tidak ada data lowongan yang sesuai filter / pencarian.
-                      </td>
-                    </tr>
+                    <tr><td colSpan="6" className="p-8 text-center text-slate-400">Tidak ada data lowongan ditemukan.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
 
-            {/* Footer Pagination */}
+            {/* Pagination */}
             <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-3">
-              <p>
-                Menampilkan <span className="font-bold text-slate-800">{filteredData.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}
-                - {Math.min(currentPage * itemsPerPage, filteredData.length)}</span> dari <span className="font-bold text-slate-800">{filteredData.length}</span> lowongan
-              </p>
-              
-              <div className="flex items-center space-x-2">
-                <span>Baris per halaman:</span>
-                <select 
-                  value={itemsPerPage}
-                  onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  className="bg-slate-100 border-none rounded-lg px-2 py-1 font-bold text-slate-800 focus:outline-none cursor-pointer"
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
+              <p>Menampilkan <b>{filteredData.length ? (page - 1) * perPage + 1 : 0}-{Math.min(page * perPage, filteredData.length)}</b> dari <b>{filteredData.length}</b> data</p>
+              <div className="flex items-center gap-2">
+                <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="bg-slate-100 rounded-lg px-2 py-1 font-bold text-slate-800">
+                  {[5, 10, 25].map((n) => <option key={n} value={n}>{n} / hal</option>)}
                 </select>
-
-                <div className="flex items-center space-x-1 pl-4">
-                  <button 
-                    type="button" 
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-2 font-semibold text-slate-700">
-                    {currentPage} / {totalPages}
-                  </span>
-                  <button 
-                    type="button" 
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
-                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                <button disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
+                <span className="font-semibold text-slate-700">{page} / {totalPages}</span>
+                <button disabled={page === totalPages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
           </div>
-
         </main>
       </div>
 
-      {/* ==================== 1. MODAL TAMBAH / EDIT LOWONGAN ==================== */}
-      {isAddEditOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
-            
-            {/* Modal Header */}
+      {/* MODAL TAMBAH / EDIT */}
+      {modal.type === 'form' && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <div>
-                <h3 className="text-lg font-black text-slate-900">
-                  {isEditMode ? 'Edit Lowongan Karir' : 'Tambah Lowongan Baru'}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isEditMode ? 'Perbarui informasi detail lowongan pekerjaan' : 'Isi formulir untuk menambahkan posisi lowongan baru ke sistem'}
-                </p>
-              </div>
-              <button 
-                type="button"
-                onClick={() => setIsAddEditOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <h3 className="text-lg font-black text-slate-900">{modal.isEdit ? 'Edit Lowongan' : 'Tambah Lowongan Baru'}</h3>
+              <button onClick={() => setModal({ type: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
             </div>
-
-            {/* Modal Body / Form */}
-            <form onSubmit={handleFormSubmit} className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
-              
+            <form onSubmit={handleFormSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
-                {/* Judul Posisi Lowongan */}
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Judul Posisi Lowongan <span className="text-red-500">*</span></label>
-                  <input
-                    type="text"
-                    name="judul"
-                    required
-                    placeholder="Contoh: Senior Frontend Engineer"
-                    value={formData.judul}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label className="block font-bold mb-1">Posisi Lowongan <span className="text-red-500">*</span></label>
+                  <input required value={formData.posisi} onChange={(e) => setFormData({ ...formData, posisi: e.target.value })} placeholder="Contoh: Frontend Developer Intern" className={INPUT_CLS} />
                 </div>
-
-                {/* Perusahaan */}
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Perusahaan <span className="text-red-500">*</span></label>
-                  <input
-                    type="text"
-                    name="perusahaan"
-                    required
-                    placeholder="Contoh: PT Pegatron Technology Batam"
-                    value={formData.perusahaan}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label className="block font-bold mb-1">Nama Perusahaan <span className="text-red-500">*</span></label>
+                  <input required value={formData.perusahaan} onChange={(e) => setFormData({ ...formData, perusahaan: e.target.value })} placeholder="Contoh: PT Infineon Batam" className={INPUT_CLS} />
                 </div>
-
-                {/* URL Logo/Foto Perusahaan */}
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">URL Logo / Foto Perusahaan</label>
-                  <input
-                    type="url"
-                    name="img"
-                    placeholder="https://images.unsplash.com/..."
-                    value={formData.img}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label className="block font-bold mb-1">Inisial / URL Logo &amp; Poster (Opsional)</label>
+                  <input value={formData.logo} onChange={(e) => setFormData({ ...formData, logo: e.target.value })} placeholder="INF atau https://..." className={INPUT_CLS} />
                 </div>
-
-                {/* Kawasan Industri (Tidak Wajib) */}
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Kawasan Industri / Lokasi</label>
-                  <select
-                    name="lokasi"
-                    value={formData.lokasi}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                  >
-                    <option value="">Pilih Lokasi (Opsional)</option>
-                    <option value="Batamindo Industrial Park">Batamindo Industrial Park</option>
-                    <option value="Kawasan Industri Batu Ampar">Kawasan Industri Batu Ampar</option>
-                    <option value="Panbil Industrial Estate">Panbil Industrial Estate</option>
-                    <option value="Kabil Integrated Estate">Kabil Integrated Estate</option>
-                    <option value="Lainnya">Lainnya / Luar Kawasan</option>
+                  <label className="block font-bold mb-1">Tipe Lowongan <span className="text-red-500">*</span></label>
+                  <select value={formData.tipe} onChange={(e) => setFormData({ ...formData, tipe: e.target.value })} className={INPUT_CLS}>
+                    {TIPE_LIST.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
-
-                {/* Sub Lokasi / Work Mode */}
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Sub Lokasi &amp; Sistem Kerja</label>
-                  <input
-                    type="text"
-                    name="subLokasi"
-                    placeholder="Contoh: Muka Kuning • On-Site"
-                    value={formData.subLokasi}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label className="block font-bold mb-1">Kategori <span className="text-red-500">*</span></label>
+                  <select value={formData.kategori} onChange={(e) => setFormData({ ...formData, kategori: e.target.value })} className={INPUT_CLS}>
+                    {KATEGORI_LIST.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
                 </div>
-
-                {/* Deskripsi Pekerjaan Baru (Digabung Kualifikasi, IPK, Gaji) */}
-                <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Deskripsi &amp; Kualifikasi Pekerjaan <span className="text-red-500">*</span></label>
-                  <textarea
-                    name="deskripsi"
-                    required
-                    rows="7"
-                    placeholder="Contoh:&#10;Tanggung Jawab:&#10;• Mengembangkan antarmuka web...&#10;&#10;Kualifikasi & Persyaratan:&#10;• Minimal IPK 3.00...&#10;• Kisaran Gaji: Rp 5 Jt..."
-                    value={formData.deskripsi}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none leading-relaxed"
-                  />
-                </div>
-
-                {/* Status Publikasi (Hanya Aktif & Ditutup) */}
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Status Lowongan <span className="text-red-500">*</span></label>
-                  <select
-                    name="status"
-                    value={formData.status}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
+                  <label className="block font-bold mb-1">Lokasi / Kawasan Industri (Opsional)</label>
+                  <input value={formData.lokasi} onChange={(e) => setFormData({ ...formData, lokasi: e.target.value })} placeholder="Contoh: Batamindo Industrial Park" className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Periode (Sesuai aturan perusahaan)</label>
+                  <input value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Kuota Kebutuhan (Opsional)</label>
+                  <input value={formData.kuota} onChange={(e) => setFormData({ ...formData, kuota: e.target.value })} placeholder="Contoh: 3 Orang" className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Batas Pendaftaran <span className="text-red-500">*</span></label>
+                  <input required value={formData.batas} onChange={(e) => setFormData({ ...formData, batas: e.target.value })} placeholder="Contoh: 20 Desember 2026" className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Link Portal Eksternal / Poster <span className="text-red-500">*</span></label>
+                  <input type="url" required value={formData.linkEksternal} onChange={(e) => setFormData({ ...formData, linkEksternal: e.target.value })} placeholder="https://myinternship.polibatam.ac.id" className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Status <span className="text-red-500">*</span></label>
+                  <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={INPUT_CLS}>
                     <option value="Aktif">Aktif</option>
-                    <option value="Ditutup">Ditutup</option>
+                    <option value="Tutup">Tutup</option>
                   </select>
                 </div>
-
-                {/* Link Portal Eksternal */}
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Link Portal Eksternal</label>
-                  <input
-                    type="text"
-                    name="link"
-                    placeholder="https://careers.perusahaan.com"
-                    value={formData.link}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                <div className="md:col-span-2">
+                  <label className="block font-bold mb-1">Deskripsi Pekerjaan <span className="text-red-500">*</span></label>
+                  <textarea required rows="3" value={formData.deskripsi} onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })} className={INPUT_CLS} />
                 </div>
-
+                <div className="md:col-span-2">
+                  <label className="block font-bold mb-1">Kualifikasi (Paragraf) <span className="text-red-500">*</span></label>
+                  <textarea required rows="3" value={formData.kualifikasi} onChange={(e) => setFormData({ ...formData, kualifikasi: e.target.value })} className={INPUT_CLS} />
+                </div>
               </div>
-
-              {/* Action Buttons */}
-              <div className="pt-4 border-t border-slate-100 flex justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddEditOpen(false)}
-                  className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors shadow-sm"
-                >
-                  {isEditMode ? 'Simpan Perubahan' : 'Tambah Lowongan'}
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
+                <button type="button" onClick={() => setModal({ type: null })} className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                <button type="submit" disabled={isSubmitting} className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl cursor-pointer">
+                  {isSubmitting ? 'Menyimpan...' : modal.isEdit ? 'Simpan Perubahan' : 'Tambah Lowongan'}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
       )}
 
-      {/* ==================== 2. MODAL DETAIL LOWONGAN ==================== */}
-      {isDetailOpen && selectedItem && (
+      {/* MODAL DETAIL */}
+      {modal.type === 'detail' && modal.item && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
-            
-            {/* Modal Header */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-              <div className="flex items-center space-x-3">
-                <img 
-                  src={selectedItem.img} 
-                  alt={selectedItem.perusahaan} 
-                  className="w-12 h-12 rounded-xl object-cover border border-slate-100 bg-white" 
-                  onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&q=80&w=150'; }}
-                />
+              <div className="flex items-center gap-3">
+                {renderLogo(modal.item.logo, modal.item.perusahaan)}
                 <div>
-                  <h3 className="text-base font-black text-slate-900">{selectedItem.judul}</h3>
-                  <p className="text-xs font-semibold text-slate-500">{selectedItem.perusahaan}</p>
+                  <h3 className="text-base font-black text-slate-900">{modal.item.posisi}</h3>
+                  <p className="text-xs font-semibold text-slate-500">{modal.item.perusahaan}</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                onClick={() => setIsDetailOpen(false)} 
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <button onClick={() => setModal({ type: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
             </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-5 text-xs text-slate-700">
-              <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span className="font-semibold text-slate-500">Status Pendaftaran</span>
-                {getStatusBadge(selectedItem.status)}
+            <div className="p-6 overflow-y-auto space-y-4 text-xs text-slate-700">
+              <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                <span className="font-bold">{modal.item.tipe} • {modal.item.kategori}</span>
+                <span className={`px-2.5 py-0.5 rounded-full font-bold ${modal.item.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>{modal.item.status}</span>
               </div>
-
-              {/* Paragraf Deskripsi & Persyaratan Lengkap */}
               <div>
-                <h4 className="font-bold text-slate-900 text-sm mb-2 flex items-center gap-1.5"><AlignLeft className="w-4 h-4 text-blue-600"/> Deskripsi &amp; Persyaratan</h4>
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                  <p className="text-slate-600 whitespace-pre-line leading-relaxed">{selectedItem.deskripsi || '-'}</p>
-                </div>
+                <p className="font-bold text-slate-900 mb-1">Deskripsi Pekerjaan</p>
+                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.deskripsi}</p>
               </div>
-
-              {/* Detail Info Baris */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
-                <div className="flex items-start space-x-3">
-                  <MapPin className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-bold text-slate-900">Lokasi Penempatan</p>
-                    <p className="text-slate-600">{selectedItem.lokasi || 'Tidak diatur'} {selectedItem.subLokasi && `(${selectedItem.subLokasi})`}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-3">
-                  <Globe className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-bold text-slate-900">Link Karir / Portal Eksternal</p>
-                    {selectedItem.link && selectedItem.link !== '#' ? (
-                      <a 
-                        href={selectedItem.link} 
-                        target="_blank" 
-                        rel="noreferrer" 
-                        className="text-blue-600 font-semibold hover:underline flex items-center space-x-1 mt-0.5"
-                      >
-                        <span className="break-all">{selectedItem.link}</span>
-                        <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                      </a>
-                    ) : (
-                      <p className="text-slate-400 italic mt-0.5">Pendaftaran telah ditutup</p>
-                    )}
-                  </div>
-                </div>
+              <div>
+                <p className="font-bold text-slate-900 mb-1">Kualifikasi</p>
+                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.kualifikasi}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div><span className="text-slate-400 block">Lokasi</span><b>{modal.item.lokasi || '-'}</b></div>
+                <div><span className="text-slate-400 block">Periode</span><b>{modal.item.periode || '-'}</b></div>
+                <div><span className="text-slate-400 block">Kuota</span><b>{modal.item.kuota || '-'}</b></div>
+                <div><span className="text-slate-400 block">Batas Daftar</span><b>{modal.item.batas}</b></div>
+              </div>
+              <div className="pt-2 border-t border-slate-100">
+                <span className="text-slate-400 block">Link Eksternal / Poster</span>
+                <a href={modal.item.linkEksternal} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline break-all">{modal.item.linkEksternal}</a>
               </div>
             </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDetailOpen(false);
-                  handleOpenEditModal(selectedItem);
-                }}
-                className="px-4 py-2 border border-slate-200 rounded-xl font-bold text-slate-700 hover:bg-slate-100 flex items-center space-x-1.5 transition-colors"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Edit Lowongan</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDetailOpen(false)}
-                className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors"
-              >
-                Tutup
-              </button>
+            <div className="p-4 border-t border-slate-100 flex justify-end gap-2">
+              <button onClick={() => openFormModal(modal.item)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Edit</button>
+              <button onClick={() => setModal({ type: null })} className="px-5 py-2 bg-[#1b439c] text-white font-bold rounded-xl">Tutup</button>
             </div>
-
           </div>
         </div>
       )}
 
-      {/* ==================== 3. MODAL HAPUS CONFIRMATION ==================== */}
-      {isDeleteOpen && selectedItem && (
+      {/* MODAL HAPUS */}
+      {modal.type === 'delete' && modal.item && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 text-center animate-in fade-in zoom-in duration-200">
-            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            
-            <h3 className="text-base font-black text-slate-900 mb-1">Hapus Lowongan ini?</h3>
-            <p className="text-xs text-slate-500 mb-6">
-              Apakah Anda yakin ingin menghapus lowongan <strong className="text-slate-800">{selectedItem.judul}</strong> dari <strong className="text-slate-800">{selectedItem.perusahaan}</strong>? Data yang dihapus tidak dapat dikembalikan.
-            </p>
-
-            <div className="flex items-center space-x-3 justify-center">
-              <button
-                type="button"
-                onClick={() => setIsDeleteOpen(false)}
-                className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 w-full transition-colors"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteConfirm}
-                className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 w-full transition-colors shadow-sm"
-              >
-                Ya, Hapus
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 text-center">
+            <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3"><AlertCircle className="w-6 h-6" /></div>
+            <h3 className="text-base font-black text-slate-900">Hapus Lowongan ini?</h3>
+            <p className="text-xs text-slate-500 mt-1 mb-6">Yakin menghapus <b>{modal.item.posisi}</b> di <b>{modal.item.perusahaan}</b> secara permanen?</p>
+            <div className="flex gap-3">
+              <button onClick={() => setModal({ type: null })} className="px-4 py-2.5 rounded-xl font-bold text-xs bg-slate-100 w-full">Batal</button>
+              <button onClick={handleDelete} disabled={isSubmitting} className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 w-full cursor-pointer">
+                {isSubmitting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
