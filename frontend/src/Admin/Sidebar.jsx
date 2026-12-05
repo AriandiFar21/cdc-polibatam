@@ -1,28 +1,27 @@
 import React, { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Briefcase, MapPin, GraduationCap, Building2,
-  Calendar, Settings, LogOut, X
+  LayoutDashboard, Briefcase, MapPin, GraduationCap,
+  FileText, HelpCircle, LogOut, X
 } from 'lucide-react';
 
 /*
   Breakpoint:
-  - Mobile  (≤600px)    : sidebar jadi drawer (geser dari kiri), konten ditumpuk vertikal
-  - Tablet  (601–1024px): sidebar tetap drawer, konten grid 2 kolom
-  - Desktop (≥1025px)   : sidebar tampil permanen di kiri (sticky), konten grid 3 kolom
+- Mobile  (≤600px)    : sidebar jadi drawer (geser dari kiri), konten ditumpuk vertikal
+- Tablet  (601–1024px): sidebar tetap drawer, konten grid 2 kolom
+- Desktop (≥1025px)   : sidebar tampil permanen di kiri (sticky), konten grid 3 kolom
 
   PENTING: tinggi Header harus h-16 (64px). Kalau header kamu beda tinggi,
   ganti `top-16` dan `4rem` di bawah dengan nilai yang sama.
 */
 
 const menus = [
-  { to: '/admin/dashboard',   label: 'Dashboard (Overview)',       icon: LayoutDashboard },
-  { to: '/admin/lowongan',    label: 'Kelola Lowongan Kerja',      icon: Briefcase },
-  { to: '/admin/pemetaan',    label: 'Informasi Lowongan Magang',  icon: MapPin },
-  { to: '/admin/tracer-study',label: 'Tracer Study Alumni',        icon: GraduationCap },
-  { to: '/admin/kemitraan',   label: 'Kemitraan Industri',         icon: Building2 },
-  { to: '/admin/agenda',      label: 'Agenda & Event/Workshop',    icon: Calendar },
-  { to: '/admin/pengaturan',  label: 'Pengaturan Portal',          icon: Settings },
+  { to: '/admin/dashboard',    label: 'Dashboard (Overview)',       icon: LayoutDashboard },
+  { to: '/admin/lowongan',     label: 'Kelola Lowongan Kerja',      icon: Briefcase },
+  { to: '/admin/pemetaan',     label: 'Informasi Lowongan Magang',  icon: MapPin },
+  { to: '/admin/tracer-study', label: 'Tracer Study Alumni',        icon: GraduationCap },
+  { to: '/admin/tips-artikel', label: 'Tips & Artikel',             icon: FileText },
+  { to: '/admin/faq',          label: 'Frequently Asked Questions', icon: HelpCircle },
 ];
 
 const Sidebar = ({ isOpen, onClose }) => {

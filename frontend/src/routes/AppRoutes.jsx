@@ -1,23 +1,31 @@
-import { BrowserRouter as Router, Routes, Route, Outlet, Navigate } from 'react-router-dom';
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Outlet,
+  Navigate,
+} from "react-router-dom";
 
 // Import Halaman Publik
-import LandingPage from '../pages/public/LandingPage';
-import LowonganPage from '../pages/public/LowonganPage';
-import JobDetailPage from '../pages/public/JobDetailPage';
-import PemetaanPage from '../pages/public/PemetaanPage';
-import TentangKamiPage from '../pages/public/TentangKamiPage';
-import Agenda from '../pages/public/AgendaPage';
-import FAQPage from '../pages/public/FAQPage';
-import TipsPage from '../pages/public/TipsPage';
-import NotFoundPage from '../pages/public/NotFoundPage';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import LandingPage from "../pages/public/LandingPage";
+import LowonganPage from "../pages/public/LowonganPage";
+import JobDetailPage from "../pages/public/JobDetailPage";
+import PemetaanPage from "../pages/public/PemetaanPage";
+import TentangKamiPage from "../pages/public/TentangKamiPage";
+import Agenda from "../pages/public/AgendaPage";
+import FAQPage from "../pages/public/FAQPage";
+import TipsPage from "../pages/public/TipsPage";
+import NotFoundPage from "../pages/public/NotFoundPage";
+import Navbar from "../components/Navbar";
+import Footer from "../components/Footer";
 
 // Import Halaman Admin
-import LoginPage from '../pages/admin/LoginPage';
-import DashboardPage from '../pages/admin/DashboardPage';
-import KelolaLowongan from '../pages/admin/KelolaLowongan';
-import PemetaanMagang from '../pages/admin/InformasiMagang';
+import LoginPage from "../pages/admin/LoginPage";
+import DashboardPage from "../pages/admin/DashboardPage";
+import KelolaLowongan from "../pages/admin/KelolaLowongan";
+import PemetaanMagang from "../pages/admin/InformasiMagang";
+import TipsArtikel from "../pages/admin/TipsArtikel";
+import Faq from "../pages/admin/Faq";
 
 // Layout Khusus Publik (Navbar & Footer Hanya Muncul di Sini)
 const PublicLayout = () => {
@@ -32,7 +40,7 @@ const PublicLayout = () => {
 
 // Pengaman Rute Admin (Mencegah Akses Tanpa Login)
 const ProtectedAdminRoute = () => {
-  const isLoggedIn = localStorage.getItem('isAdminLoggedIn') === 'true';
+  const isLoggedIn = localStorage.getItem("isAdminLoggedIn") === "true";
 
   return isLoggedIn ? <Outlet /> : <Navigate to="/admin/login" replace />;
 };
@@ -49,7 +57,7 @@ export default function AppRoutes() {
           <Route path="/pemetaan" element={<PemetaanPage />} />
           <Route path="/tentang" element={<TentangKamiPage />} />
           <Route path="/agenda" element={<Agenda />} />
-          <Route path="/faq" element={<FAQPage />} /> 
+          <Route path="/faq" element={<FAQPage />} />
           <Route path="/tips" element={<TipsPage />} />
         </Route>
 
@@ -57,13 +65,18 @@ export default function AppRoutes() {
         <Route path="/admin/login" element={<LoginPage />} />
 
         {/* Redirect otomatis jika akses /admin saja */}
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route
+          path="/admin"
+          element={<Navigate to="/admin/dashboard" replace />}
+        />
 
         {/* Rute Admin Terproteksi */}
         <Route element={<ProtectedAdminRoute />}>
           <Route path="/admin/dashboard" element={<DashboardPage />} />
           <Route path="/admin/lowongan" element={<KelolaLowongan />} />
           <Route path="/admin/pemetaan" element={<PemetaanMagang />} />
+          <Route path="/admin/tips-artikel" element={<TipsArtikel />} />
+          <Route path="/admin/faq" element={<Faq />} />
         </Route>
 
         {/* Fallback jika URL tidak ditemukan (Menampilkan Halaman 404 Kustom) */}
