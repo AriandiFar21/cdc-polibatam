@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 
-const API_URL = 'http://localhost:5050/api/lowongan';
+const API_URL = 'http://localhost:5050/lowongan';
 
 // Konfigurasi Animasi
 const fadeInUp = {

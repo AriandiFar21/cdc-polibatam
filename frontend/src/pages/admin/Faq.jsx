@@ -7,7 +7,7 @@ import {
   AlertCircle, TrendingUp, Tag
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5050/api/faq';
+const API_URL = 'http://localhost:5050/faq';
 
 const KATEGORI_FAQ = [
   'Lowongan & Pendaftaran',

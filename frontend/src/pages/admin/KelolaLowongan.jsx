@@ -7,7 +7,7 @@ import {
   X, MapPin, Globe, AlignLeft
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5050/api/lowongan';
+const API_URL = 'http://localhost:5050/lowongan';
 
 export default function KelolaLowongan() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);

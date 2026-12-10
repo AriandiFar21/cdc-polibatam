@@ -7,7 +7,7 @@ import {
   X, MapPin, GraduationCap, Globe, AlertCircle, Calendar, CheckCircle2
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5050/api/magang';
+const API_URL = 'http://localhost:5050/magang';
 
 export default function InformasiMagang() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);

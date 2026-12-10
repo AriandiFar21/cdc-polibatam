@@ -7,7 +7,7 @@ import {
   AlertCircle, Calendar, User, Tag, TrendingUp, BookOpen
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5050/api/artikel';
+const API_URL = 'http://localhost:5050/artikel';
 
 const KATEGORI_OPTIONS = [
   'CV & Resume',

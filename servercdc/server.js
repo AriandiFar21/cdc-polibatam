@@ -18,10 +18,10 @@ app.use(cors({
 app.use(express.json());
 
 // Routes API
-app.use('/api/lowongan', lowonganRoutes);
-app.use('/api/magang', magangRoutes);
-app.use('/api/artikel', artikelRoutes);
-app.use('/api/faq', faqRoutes);
+app.use('/lowongan', lowonganRoutes);
+app.use('/magang', magangRoutes);
+app.use('/artikel', artikelRoutes);
+app.use('/faq', faqRoutes);
 
 app.get('/', (req, res) => {
     res.send('API Backend Portal CDC Polibatam (MySQL) Berjalan!');

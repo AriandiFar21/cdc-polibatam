@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const API_URL = 'http://localhost:5050/api/faq';
+const API_URL = 'http://localhost:5050/faq';
 
 const fadeInUp = {
     hidden: { opacity: 0, y: 30 },

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
-const API_URL = 'http://localhost:5050/api/magang';
+const API_URL = 'http://localhost:5050/magang';
 
 const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
