@@ -24,6 +24,7 @@ import LoginPage from "../pages/admin/LoginPage";
 import DashboardPage from "../pages/admin/DashboardPage";
 import KelolaLowongan from "../pages/admin/KelolaLowongan";
 import PemetaanMagang from "../pages/admin/InformasiMagang";
+import TracerStudy from "../pages/admin/TracerStudy";
 import TipsArtikel from "../pages/admin/TipsArtikel";
 import Faq from "../pages/admin/Faq";
 
@@ -38,11 +39,11 @@ const PublicLayout = () => {
   );
 };
 
-// Pengaman Rute Admin (Mencegah Akses Tanpa Login)
+// Pengaman Rute Admin (Mencegah Akses Tanpa Token JWT)
 const ProtectedAdminRoute = () => {
-  const isLoggedIn = localStorage.getItem("isAdminLoggedIn") === "true";
+  const token = localStorage.getItem("token");
 
-  return isLoggedIn ? <Outlet /> : <Navigate to="/admin/login" replace />;
+  return token ? <Outlet /> : <Navigate to="/admin/login" replace />;
 };
 
 export default function AppRoutes() {
@@ -75,6 +76,7 @@ export default function AppRoutes() {
           <Route path="/admin/dashboard" element={<DashboardPage />} />
           <Route path="/admin/lowongan" element={<KelolaLowongan />} />
           <Route path="/admin/pemetaan" element={<PemetaanMagang />} />
+          <Route path="/admin/tracer-study" element={<TracerStudy />} />
           <Route path="/admin/tips-artikel" element={<TipsArtikel />} />
           <Route path="/admin/faq" element={<Faq />} />
         </Route>
