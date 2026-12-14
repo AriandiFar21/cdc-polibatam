@@ -5,16 +5,6 @@ import {
   FileText, HelpCircle, LogOut, X
 } from 'lucide-react';
 
-/*
-  Breakpoint:
-- Mobile  (≤600px)    : sidebar jadi drawer (geser dari kiri), konten ditumpuk vertikal
-- Tablet  (601–1024px): sidebar tetap drawer, konten grid 2 kolom
-- Desktop (≥1025px)   : sidebar tampil permanen di kiri (sticky), konten grid 3 kolom
-
-  PENTING: tinggi Header harus h-16 (64px). Kalau header kamu beda tinggi,
-  ganti `top-16` dan `4rem` di bawah dengan nilai yang sama.
-*/
-
 const menus = [
   { to: '/admin/dashboard',    label: 'Dashboard (Overview)',       icon: LayoutDashboard },
   { to: '/admin/lowongan',     label: 'Kelola Lowongan Kerja',      icon: Briefcase },
@@ -28,8 +18,8 @@ const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem('isAdminLoggedIn');
-    navigate('/admin/login');
+    localStorage.removeItem('token');
+    navigate('/admin/login', { replace: true });
   };
 
   // Kunci scroll body saat drawer terbuka di mobile/tablet
