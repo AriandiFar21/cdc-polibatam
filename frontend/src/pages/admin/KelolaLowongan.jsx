@@ -212,7 +212,6 @@ export default function KelolaLowongan() {
               <button onClick={() => openFormModal()} className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
                 <Plus className="w-4 h-4" /><span>Tambah Lowongan</span>
               </button>
-            </div>
           </div>
 
           {/* Filter Bar */}
@@ -252,7 +251,7 @@ export default function KelolaLowongan() {
           {/* Table */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[700px]">
                 <thead className="bg-slate-50 text-slate-400 font-bold uppercase border-b border-slate-100">
                   <tr>
                     <th className="p-4">LOWONGAN &amp; PERUSAHAAN</th>

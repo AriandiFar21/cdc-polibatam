@@ -1,58 +1,21 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Header from '../../Admin/Header';
 import Sidebar from '../../Admin/Sidebar';
 import { 
-  Briefcase, Building2, Plus, Search, ExternalLink, 
+  Briefcase, Plus, Search, ExternalLink, 
   ChevronLeft, ChevronRight, Eye, Pencil, Trash2, 
   X, MapPin, GraduationCap, Globe, AlertCircle, Calendar, CheckCircle2
 } from 'lucide-react';
 
+const API_URL = 'http://localhost:5050/magang';
+
 export default function InformasiMagang() {
-  // 1. Initial State Data Lowongan Magang
-  const [magangData, setMagangData] = useState([
-    {
-      id: 'MAG-2025-001',
-      judul: 'Fullstack Web & Smart IoT Engineering',
-      mitra: 'PT Schneider Electric Manufacturing Batam',
-      lokasi: 'Batamindo Industrial Park',
-      subLokasi: 'Mukakuning, Batam Kota • On-Site',
-      skema: 'Magang Kerja Sama',
-      prodi: 'D4 Rekayasa Perangkat Lunak, D4 Robotika',
-      periode: '6 Bulan (Februari - Agustus 2025)',
-      kuota: '10 Kursi',
-      linkPendaftaran: 'https://linktr.ee/schneider_intern',
-      status: 'Aktif',
-      img: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150'
-    },
-    {
-      id: 'MAG-2025-004',
-      judul: 'SMT Assembly Line & Hardware QC',
-      mitra: 'PT Pegatron Technology Indonesia',
-      lokasi: 'Batamindo Industrial Park',
-      subLokasi: 'Sei Beduk, Batam • Shift On-Site',
-      skema: 'Magang Mandiri',
-      prodi: 'D3 Teknik Elektronika, D4 Mekatronika',
-      periode: 'Sesuai aturan perusahaan',
-      kuota: '',
-      linkPendaftaran: 'https://pegatron.co.id/career',
-      status: 'Aktif',
-      img: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=150'
-    },
-    {
-      id: 'MAG-2025-012',
-      judul: 'BIM Civil Drafting & QA Inspection',
-      mitra: 'PT Citra Tubindo Tbk',
-      lokasi: 'Kabil Industrial Estate',
-      subLokasi: 'Nongsa, Batam • On-Site Plant',
-      skema: 'Magang Kerja Sama',
-      prodi: 'D4 Bangunan Kapal, D4 Mesin',
-      periode: '3 - 6 Bulan',
-      kuota: '6 Kursi',
-      linkPendaftaran: 'https://citratubindo.com/internship',
-      status: 'Tutup',
-      img: 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b3?auto=format&fit=crop&q=80&w=150'
-    }
-  ]);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // 1. State Data Lowongan Magang dari Database
+  const [magangData, setMagangData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Checkbox State
   const [selectedItems, setSelectedItems] = useState([]);
@@ -73,7 +36,7 @@ export default function InformasiMagang() {
 
   // 4. Form State
   const emptyForm = {
-    id: '',
+    id: null,
     judul: '',
     mitra: '',
     lokasi: 'Batamindo Industrial Park',
@@ -88,19 +51,42 @@ export default function InformasiMagang() {
   };
   const [formData, setFormData] = useState(emptyForm);
 
+  // Ambil data dari Backend MySQL
+  const fetchMagang = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch(API_URL);
+      if (!response.ok) throw new Error('Gagal memuat data lowongan magang');
+      const data = await response.json();
+      setMagangData(data);
+    } catch (error) {
+      console.error('Error fetchMagang:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMagang();
+  }, []);
+
+  // Helper format kode ID tampilan (contoh: 1 -> MAG-001)
+  const formatKodeMagang = (id) => `MAG-${String(id).padStart(3, '0')}`;
+
   // 5. Computed Stats Cards
   const totalProgram = magangData.length;
-  const totalAktif = magangData.filter(d => d.status === 'Aktif').length;
-  const totalTutup = magangData.filter(d => d.status === 'Tutup').length;
+  const totalAktif = magangData.filter((d) => d.status === 'Aktif').length;
+  const totalTutup = magangData.filter((d) => d.status === 'Tutup').length;
 
   // 6. Computed Filters & Pagination
   const filteredData = useMemo(() => {
     return magangData.filter((item) => {
       const query = searchQuery.toLowerCase();
-      const matchSearch = 
+      const kodeStr = formatKodeMagang(item.id).toLowerCase();
+      const matchSearch =
         item.judul.toLowerCase().includes(query) ||
         item.mitra.toLowerCase().includes(query) ||
-        item.id.toLowerCase().includes(query);
+        kodeStr.includes(query);
 
       const matchSkema = skemaFilter === 'Semua' ? true : item.skema === skemaFilter;
       const matchStatus = statusFilter === 'Semua' ? true : item.status === statusFilter;
@@ -118,7 +104,7 @@ export default function InformasiMagang() {
   // --- HANDLERS (Checkbox) ---
   const handleSelect = (id) => {
     if (selectedItems.includes(id)) {
-      setSelectedItems(selectedItems.filter(item => item !== id));
+      setSelectedItems(selectedItems.filter((item) => item !== id));
     } else {
       setSelectedItems([...selectedItems, id]);
     }
@@ -126,7 +112,7 @@ export default function InformasiMagang() {
 
   const handleSelectAll = (e) => {
     if (e.target.checked) {
-      setSelectedItems(paginatedData.map(item => item.id));
+      setSelectedItems(paginatedData.map((item) => item.id));
     } else {
       setSelectedItems([]);
     }
@@ -135,7 +121,7 @@ export default function InformasiMagang() {
   // --- HANDLERS (CRUD Modals) ---
   const handleOpenAddModal = () => {
     setIsEditMode(false);
-    setFormData({ ...emptyForm, id: `MAG-2025-0${Math.floor(10 + Math.random() * 90)}` });
+    setFormData(emptyForm);
     setIsAddEditOpen(true);
   };
 
@@ -157,64 +143,111 @@ export default function InformasiMagang() {
 
   const handleFormChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
-    if (isEditMode) {
-      setMagangData(prev =>
-        prev.map(item => (item.id === formData.id ? { ...formData } : item))
-      );
-    } else {
-      const newItem = {
-        ...formData,
-        img: formData.img.trim() || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150'
-      };
-      setMagangData(prev => [newItem, ...prev]);
+    setIsSubmitting(true);
+
+    try {
+      const url = isEditMode ? `${API_URL}/${formData.id}` : API_URL;
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const response = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        alert(result.message || 'Gagal menyimpan lowongan magang');
+        return;
+      }
+
+      if (isEditMode) {
+        setMagangData((prev) =>
+          prev.map((item) => (item.id === formData.id ? result.data : item))
+        );
+      } else {
+        setMagangData((prev) => [result.data, ...prev]);
+      }
+
+      setIsAddEditOpen(false);
+    } catch (error) {
+      alert('Terjadi kesalahan koneksi ke server backend.');
+      console.error(error);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsAddEditOpen(false);
   };
 
-  const handleDeleteConfirm = () => {
-    if (selectedProgram) {
-      setMagangData(prev => prev.filter(item => item.id !== selectedProgram.id));
-      setSelectedItems(prev => prev.filter(id => id !== selectedProgram.id));
+  const handleDeleteConfirm = async () => {
+    if (!selectedProgram) return;
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch(`${API_URL}/${selectedProgram.id}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        alert(result.message || 'Gagal menghapus lowongan magang');
+        return;
+      }
+
+      setMagangData((prev) => prev.filter((item) => item.id !== selectedProgram.id));
+      setSelectedItems((prev) => prev.filter((id) => id !== selectedProgram.id));
       setIsDeleteOpen(false);
       setSelectedProgram(null);
+    } catch (error) {
+      alert('Terjadi kesalahan koneksi ke server backend.');
+      console.error(error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  // Helper Badge Status
   const getStatusBadge = (status) => {
     if (status === 'Aktif') {
-      return <span className="bg-emerald-50 text-emerald-600 border border-emerald-200 font-bold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">Aktif</span>;
+      return (
+        <span className="bg-emerald-50 text-emerald-600 border border-emerald-200 font-bold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">
+          Aktif
+        </span>
+      );
     }
-    return <span className="bg-slate-100 text-slate-500 border border-slate-200 font-bold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">Tutup</span>;
+    return (
+      <span className="bg-slate-100 text-slate-500 border border-slate-200 font-bold text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">
+        Tutup
+      </span>
+    );
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 font-sans text-slate-800">
-      
-      <Header />
+    <div className="flex flex-col h-screen bg-slate-50 font-sans text-slate-800 overflow-hidden">
+      <Header onMenuClick={() => setIsSidebarOpen(true)} />
 
-      <div className="flex flex-1">
-        
-        <Sidebar />
+      <div className="flex flex-1 overflow-hidden relative">
+        <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-        <main className="flex-1 p-6 space-y-6 overflow-y-auto w-full">
-          
+        <main className="flex-1 p-4 md:p-6 space-y-4 md:space-y-6 overflow-y-auto h-full w-full">
           {/* Header Info & Tombol Action */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <p className="text-xs font-semibold text-slate-400">CDC Polibatam / Manajemen Magang / <span className="text-blue-600">Lowongan Magang</span></p>
-              <h1 className="text-2xl font-black text-slate-900 mt-1">Informasi Lowongan Magang</h1>
-              <p className="text-xs text-slate-500">Kelola daftar lowongan magang kerja sama dan magang mandiri dari mitra industri.</p>
+              <p className="text-[10px] md:text-xs font-semibold text-slate-400">
+                CDC Polibatam / Manajemen Magang / <span className="text-blue-600">Lowongan Magang</span>
+              </p>
+              <h1 className="text-xl md:text-2xl font-black text-slate-900 mt-1">Informasi Lowongan Magang</h1>
+              <p className="text-[11px] md:text-xs text-slate-500">
+                Kelola daftar lowongan magang kerja sama dan magang mandiri dari mitra industri.
+              </p>
             </div>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={handleOpenAddModal}
-              className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition-colors cursor-pointer"
+              className="w-full sm:w-auto justify-center bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Lowongan Magang</span>
@@ -222,11 +255,13 @@ export default function InformasiMagang() {
           </div>
 
           {/* Ringkasan Kartu Indikator */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">TOTAL LOWONGAN</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalProgram} <span className="text-xs font-normal text-slate-500">Program</span></p>
+                <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase">TOTAL LOWONGAN</p>
+                <p className="text-xl md:text-2xl font-black text-slate-900 mt-0.5">
+                  {totalProgram} <span className="text-xs font-normal text-slate-500">Program</span>
+                </p>
               </div>
               <div className="p-2.5 bg-blue-50 text-blue-600 rounded-lg">
                 <Briefcase className="w-5 h-5" />
@@ -235,8 +270,10 @@ export default function InformasiMagang() {
 
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">LOWONGAN AKTIF</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalAktif} <span className="text-xs font-normal text-slate-500">Tersedia</span></p>
+                <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase">LOWONGAN AKTIF</p>
+                <p className="text-xl md:text-2xl font-black text-slate-900 mt-0.5">
+                  {totalAktif} <span className="text-xs font-normal text-slate-500">Tersedia</span>
+                </p>
               </div>
               <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-lg">
                 <CheckCircle2 className="w-5 h-5" />
@@ -245,8 +282,10 @@ export default function InformasiMagang() {
 
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">LOWONGAN DITUTUP</p>
-                <p className="text-2xl font-black text-slate-900 mt-0.5">{totalTutup} <span className="text-xs font-normal text-slate-500">Arsip</span></p>
+                <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase">LOWONGAN DITUTUP</p>
+                <p className="text-xl md:text-2xl font-black text-slate-900 mt-0.5">
+                  {totalTutup} <span className="text-xs font-normal text-slate-500">Arsips</span>
+                </p>
               </div>
               <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg">
                 <AlertCircle className="w-5 h-5" />
@@ -262,26 +301,35 @@ export default function InformasiMagang() {
                 type="text"
                 placeholder="Cari ID, posisi magang, atau nama perusahaan..."
                 value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
-            <div className="flex items-center space-x-2 w-full md:w-auto">
-              <select 
+            <div className="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-2 w-full md:w-auto">
+              <select
                 value={skemaFilter}
-                onChange={(e) => { setSkemaFilter(e.target.value); setCurrentPage(1); }}
-                className="bg-slate-50 border border-slate-100 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(e) => {
+                  setSkemaFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full sm:w-auto bg-slate-50 border border-slate-100 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="Semua">Semua Skema</option>
                 <option value="Magang Kerja Sama">Magang Kerja Sama</option>
                 <option value="Magang Mandiri">Magang Mandiri</option>
               </select>
-              
-              <select 
+
+              <select
                 value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-                className="bg-slate-50 border border-slate-100 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full sm:w-auto bg-slate-50 border border-slate-100 text-slate-700 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="Semua">Semua Status</option>
                 <option value="Aktif">Aktif</option>
@@ -291,93 +339,108 @@ export default function InformasiMagang() {
           </div>
 
           {/* Tabel Program Magang */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-3 bg-slate-50 border-b border-slate-100 flex justify-between items-center text-xs text-slate-500 font-semibold px-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+            <div className="p-3 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs text-slate-500 font-semibold px-4 gap-2 sm:gap-0">
               <label className="flex items-center space-x-2 cursor-pointer">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={paginatedData.length > 0 && selectedItems.length === paginatedData.length}
                   onChange={handleSelectAll}
-                  className="rounded text-blue-600 focus:ring-blue-500" 
+                  className="rounded text-blue-600 focus:ring-blue-500"
                 />
                 <span>Pilih Semua Halaman Ini ({selectedItems.length} terpilih)</span>
               </label>
-              <span>Menampilkan {paginatedData.length} dari {filteredData.length} lowongan</span>
+              <span>
+                Menampilkan {paginatedData.length} dari {filteredData.length} lowongan
+              </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[700px]">
                 <thead className="bg-slate-50/50 text-slate-400 font-bold uppercase border-b border-slate-100">
                   <tr>
                     <th className="p-4 w-10"></th>
-                    <th className="p-4 w-[28%]">POSISI MAGANG & MITRA</th>
-                    <th className="p-4 w-[20%]">LOKASI & PERIODE</th>
-                    <th className="p-4 w-[22%]">SKEMA & PRODI</th>
+                    <th className="p-4 w-[28%]">POSISI MAGANG &amp; MITRA</th>
+                    <th className="p-4 w-[20%]">LOKASI &amp; PERIODE</th>
+                    <th className="p-4 w-[22%]">SKEMA &amp; PRODI</th>
                     <th className="p-4 text-center">STATUS</th>
                     <th className="p-4 text-center">AKSI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {paginatedData.length > 0 ? (
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan="6" className="p-8 text-center text-slate-400">
+                        Memuat data lowongan magang dari database...
+                      </td>
+                    </tr>
+                  ) : paginatedData.length > 0 ? (
                     paginatedData.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={item.id} className="hover:bg-slate-50/85 transition-colors">
                         <td className="p-4">
-                          <input 
-                            type="checkbox" 
+                          <input
+                            type="checkbox"
                             checked={selectedItems.includes(item.id)}
                             onChange={() => handleSelect(item.id)}
-                            className="rounded text-blue-600 focus:ring-blue-500" 
+                            className="rounded text-blue-600 focus:ring-blue-500"
                           />
                         </td>
                         <td className="p-4 flex items-center space-x-3">
-                          <img 
-                            src={item.img} 
-                            alt={item.mitra} 
-                            className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-100 bg-white" 
-                            onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150'; }}
+                          <img
+                            src={item.img}
+                            alt={item.mitra}
+                            className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-100 bg-white"
+                            onError={(e) => {
+                              e.target.src =
+                                'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150';
+                            }}
                           />
                           <div>
-                            <p className="font-bold text-slate-900 text-sm leading-tight">{item.judul}</p>
+                            <p className="font-bold text-slate-900 text-xs md:text-sm leading-tight">
+                              {item.judul}
+                            </p>
                             <p className="text-[11px] text-slate-600 font-semibold mt-0.5">{item.mitra}</p>
-                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">{item.id}</p>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                              {formatKodeMagang(item.id)}
+                            </p>
                           </div>
                         </td>
                         <td className="p-4">
                           <p className="font-bold text-slate-800">{item.lokasi}</p>
                           <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1">
-                            <Calendar className="w-3 h-3"/> {item.periode}
+                            <Calendar className="w-3 h-3" /> {item.periode}
                           </p>
                         </td>
                         <td className="p-4">
                           <p className="font-bold text-slate-800">{item.skema}</p>
-                          <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5" title={item.prodi}>{item.prodi}</p>
+                          <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5" title={item.prodi}>
+                            {item.prodi}
+                          </p>
                         </td>
-                        <td className="p-4 text-center">
-                          {getStatusBadge(item.status)}
-                        </td>
+                        <td className="p-4 text-center">{getStatusBadge(item.status)}</td>
                         <td className="p-4 text-center">
                           <div className="flex items-center justify-center space-x-1">
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               title="Lihat Detail"
                               onClick={() => handleOpenDetailModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
                             >
                               <Eye className="w-4 h-4" />
                             </button>
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               title="Edit Lowongan"
                               onClick={() => handleOpenEditModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
-                            <button 
-                              type="button" 
+                            <button
+                              type="button"
                               title="Hapus Lowongan"
                               onClick={() => handleOpenDeleteModal(item)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -388,7 +451,7 @@ export default function InformasiMagang() {
                   ) : (
                     <tr>
                       <td colSpan="6" className="p-8 text-center text-slate-400">
-                        Tidak ada lowongan magang yang ditemukan.
+                        Belum ada lowongan magang di database. Klik &ldquo;Tambah Lowongan Magang&rdquo; untuk mengisi data.
                       </td>
                     </tr>
                   )}
@@ -398,14 +461,23 @@ export default function InformasiMagang() {
 
             {/* Footer Pagination */}
             <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-3">
-              <p>Menampilkan <span className="font-bold text-slate-800">{filteredData.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}
-                - {Math.min(currentPage * itemsPerPage, filteredData.length)}</span> dari <span className="font-bold text-slate-800">{filteredData.length}</span> Lowongan Magang</p>
-              
+              <p>
+                Menampilkan{' '}
+                <span className="font-bold text-slate-800">
+                  {filteredData.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} -{' '}
+                  {Math.min(currentPage * itemsPerPage, filteredData.length)}
+                </span>{' '}
+                dari <span className="font-bold text-slate-800">{filteredData.length}</span> Lowongan Magang
+              </p>
+
               <div className="flex items-center space-x-2">
                 <span>Baris per halaman:</span>
-                <select 
+                <select
                   value={itemsPerPage}
-                  onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value));
+                    setCurrentPage(1);
+                  }}
                   className="bg-slate-100 border-none rounded-lg px-2 py-1 font-bold text-slate-800 focus:outline-none cursor-pointer"
                 >
                   <option value={5}>5</option>
@@ -414,10 +486,10 @@ export default function InformasiMagang() {
                 </select>
 
                 <div className="flex items-center space-x-1 pl-4">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                    onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                     className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -425,10 +497,10 @@ export default function InformasiMagang() {
                   <span className="px-2 font-semibold text-slate-700">
                     {currentPage} / {totalPages}
                   </span>
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                    onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
                     className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -437,7 +509,6 @@ export default function InformasiMagang() {
               </div>
             </div>
           </div>
-
         </main>
       </div>
 
@@ -445,17 +516,18 @@ export default function InformasiMagang() {
       {isAddEditOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
-            
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <div>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-base md:text-lg font-black text-slate-900">
                   {isEditMode ? 'Edit Lowongan Magang' : 'Tambah Lowongan Magang'}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {isEditMode ? `ID Program: ${formData.id}` : 'Lengkapi formulir informasi lowongan magang baru'}
+                <p className="text-[11px] md:text-xs text-slate-500">
+                  {isEditMode
+                    ? `ID Program: ${formatKodeMagang(formData.id)}`
+                    : 'Lengkapi formulir informasi lowongan magang baru'}
                 </p>
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setIsAddEditOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
@@ -464,11 +536,12 @@ export default function InformasiMagang() {
               </button>
             </div>
 
-            <form onSubmit={handleFormSubmit} className="p-6 overflow-y-auto space-y-4 flex-1 text-xs">
+            <form onSubmit={handleFormSubmit} className="p-4 md:p-6 overflow-y-auto space-y-4 flex-1 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Judul Posisi Magang <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Judul Posisi Magang <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="judul"
@@ -481,7 +554,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Mitra Industri <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Nama Mitra Industri <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="mitra"
@@ -494,7 +569,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Kawasan Industri / Lokasi <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Kawasan Industri / Lokasi <span className="text-red-500">*</span>
+                  </label>
                   <select
                     name="lokasi"
                     required
@@ -523,7 +600,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Skema Magang <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Skema Magang <span className="text-red-500">*</span>
+                  </label>
                   <select
                     name="skema"
                     required
@@ -537,7 +616,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Periode Magang <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Periode Magang <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="periode"
@@ -550,7 +631,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Target Jurusan / Prodi <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Target Jurusan / Prodi <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="prodi"
@@ -575,7 +658,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Status Lowongan <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Status Lowongan <span className="text-red-500">*</span>
+                  </label>
                   <select
                     name="status"
                     required
@@ -589,7 +674,9 @@ export default function InformasiMagang() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Link Pendaftaran / Poster Flyer (Image URL) <span className="text-red-500">*</span></label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Link Pendaftaran / Poster Flyer (Image URL) <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text"
                     name="linkPendaftaran"
@@ -612,7 +699,6 @@ export default function InformasiMagang() {
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex justify-end space-x-3">
@@ -625,9 +711,14 @@ export default function InformasiMagang() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 disabled:opacity-60 text-white font-bold rounded-xl transition-colors shadow-sm"
                 >
-                  {isEditMode ? 'Simpan Perubahan' : 'Tambah Lowongan'}
+                  {isSubmitting
+                    ? 'Menyimpan...'
+                    : isEditMode
+                    ? 'Simpan Perubahan'
+                    : 'Tambah Lowongan'}
                 </button>
               </div>
             </form>
@@ -639,30 +730,34 @@ export default function InformasiMagang() {
       {isDetailOpen && selectedProgram && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
-            
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <div className="flex items-center space-x-3">
-                <img 
-                  src={selectedProgram.img} 
-                  alt={selectedProgram.mitra} 
-                  className="w-12 h-12 rounded-xl object-cover border border-slate-100 bg-white" 
-                  onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150'; }}
+                <img
+                  src={selectedProgram.img}
+                  alt={selectedProgram.mitra}
+                  className="w-12 h-12 rounded-xl object-cover border border-slate-100 bg-white"
+                  onError={(e) => {
+                    e.target.src =
+                      'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=150';
+                  }}
                 />
                 <div>
-                  <h3 className="text-base font-black text-slate-900 leading-tight">{selectedProgram.judul}</h3>
+                  <h3 className="text-sm md:text-base font-black text-slate-900 leading-tight">
+                    {selectedProgram.judul}
+                  </h3>
                   <p className="text-xs font-semibold text-slate-500">{selectedProgram.mitra}</p>
                 </div>
               </div>
-              <button 
-                type="button" 
-                onClick={() => setIsDetailOpen(false)} 
+              <button
+                type="button"
+                onClick={() => setIsDetailOpen(false)}
                 className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs text-slate-700">
+            <div className="p-5 md:p-6 space-y-4 text-xs text-slate-700 max-h-[70vh] overflow-y-auto">
               <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <div>
                   <span className="block font-semibold text-slate-500 mb-0.5">Status Pendaftaran</span>
@@ -670,7 +765,9 @@ export default function InformasiMagang() {
                 </div>
                 <div className="text-right">
                   <span className="block font-semibold text-slate-500 mb-0.5">Skema Magang</span>
-                  <span className="font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded text-[10px]">{selectedProgram.skema}</span>
+                  <span className="font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded text-[10px]">
+                    {selectedProgram.skema}
+                  </span>
                 </div>
               </div>
 
@@ -679,7 +776,10 @@ export default function InformasiMagang() {
                   <MapPin className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="font-bold text-slate-900">Lokasi Industri</p>
-                    <p className="text-slate-600">{selectedProgram.lokasi} <br/> <span className="text-slate-400">{selectedProgram.subLokasi}</span></p>
+                    <p className="text-slate-600">
+                      {selectedProgram.lokasi} <br />
+                      <span className="text-slate-400">{selectedProgram.subLokasi}</span>
+                    </p>
                   </div>
                 </div>
 
@@ -713,8 +813,13 @@ export default function InformasiMagang() {
                   <Globe className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="font-bold text-slate-900">Akses Pendaftaran / Poster</p>
-                    <a href={selectedProgram.linkPendaftaran} target="_blank" rel="noreferrer" className="text-blue-600 font-semibold hover:underline flex items-center space-x-1 mt-0.5">
-                      <span className="truncate max-w-[250px]">{selectedProgram.linkPendaftaran}</span>
+                    <a
+                      href={selectedProgram.linkPendaftaran}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600 font-semibold hover:underline flex items-center space-x-1 mt-0.5"
+                    >
+                      <span className="break-all">{selectedProgram.linkPendaftaran}</span>
                       <ExternalLink className="w-3 h-3 flex-shrink-0" />
                     </a>
                   </div>
@@ -742,7 +847,6 @@ export default function InformasiMagang() {
                 Tutup
               </button>
             </div>
-
           </div>
         </div>
       )}
@@ -754,10 +858,13 @@ export default function InformasiMagang() {
             <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
               <AlertCircle className="w-6 h-6" />
             </div>
-            
+
             <h3 className="text-base font-black text-slate-900 mb-1">Hapus Lowongan Magang?</h3>
             <p className="text-xs text-slate-500 mb-6">
-              Apakah Anda yakin ingin menghapus lowongan <strong className="text-slate-800">{selectedProgram.judul}</strong> dari daftar <strong className="text-slate-800">{selectedProgram.mitra}</strong>? Data yang telah dihapus tidak dapat dipulihkan.
+              Apakah Anda yakin ingin menghapus lowongan{' '}
+              <strong className="text-slate-800">{selectedProgram.judul}</strong> dari daftar{' '}
+              <strong className="text-slate-800">{selectedProgram.mitra}</strong>? Data yang telah
+              dihapus tidak dapat dipulihkan.
             </p>
 
             <div className="flex items-center space-x-3 justify-center">
@@ -770,16 +877,16 @@ export default function InformasiMagang() {
               </button>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 w-full transition-colors shadow-sm"
+                className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 w-full transition-colors shadow-sm"
               >
-                Ya, Hapus
+                {isSubmitting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
