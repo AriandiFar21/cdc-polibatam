@@ -17,7 +17,7 @@ export default function JobDetailPage() {
                     throw new Error('Lowongan tidak ditemukan');
                 }
                 const data = await response.json();
-                setJob(data);
+                setJob(data?.data ?? data);
             } catch (error) {
                 console.error('Error fetch detail lowongan:', error);
                 setJob(null);
@@ -52,8 +52,23 @@ export default function JobDetailPage() {
         );
     }
 
-    const isClosed = job.status === 'Tutup';
-    const isLogoUrl = job.logo && /^(https?:\/\/|\/)/.test(job.logo);
+    const posisi = job.posisi ?? job.judul_lowongan ?? 'Lowongan Kerja';
+    const perusahaan = job.perusahaan ?? job.nama_perusahaan ?? 'Perusahaan Mitra';
+    const statusVal = job.status ?? job.status_lowongan ?? 'Dibuka';
+    const isClosed = statusVal === 'Tutup' || statusVal === 'Ditutup';
+
+    const tipe = job.tipe ?? 'Full-Time';
+    const kategori = job.kategori ?? 'Karier / Magang';
+    const logoSrc = job.logo_foto || job.logo || '';
+    const isLogoUrl = Boolean(logoSrc && /^(https?:\/\/|\/)/.test(logoSrc));
+
+    const lokasi =
+        job.lokasi ??
+        ([job.kawasan_industri, job.sistem_kerja].filter(Boolean).join(' • ') || 'Sesuai penempatan');
+    const periode = job.periode ?? 'Sesuai ketentuan';
+    const kuota = job.kuota ?? 'Tidak dibatasi';
+    const batas = job.batas ?? 'Sesuai informasi mitra';
+    const linkPendaftaran = job.linkEksternal ?? job.link_portal ?? '#';
 
     return (
         <div className="min-h-screen bg-gray-50 pt-32 pb-24 font-sans">
@@ -77,34 +92,34 @@ export default function JobDetailPage() {
                         <div className="flex items-center gap-5">
                             {isLogoUrl ? (
                                 <img
-                                    src={job.logo}
-                                    alt={job.perusahaan}
+                                    src={logoSrc}
+                                    alt={perusahaan}
                                     className="w-20 h-20 rounded-3xl object-cover border border-gray-200 shrink-0 shadow-sm"
                                 />
                             ) : (
                                 <div className="w-20 h-20 bg-blue-50 text-blue-900 rounded-3xl flex items-center justify-center font-extrabold text-2xl border border-blue-100 shrink-0 shadow-inner">
-                                    {job.logo || 'CDC'}
+                                    {logoSrc || 'CDC'}
                                 </div>
                             )}
 
                             <div>
                                 <div className="flex flex-wrap items-center gap-2 mb-2">
-                                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${job.tipe === 'Full-Time'
+                                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${tipe === 'Full-Time'
                                         ? 'bg-green-100 text-green-700'
-                                        : job.tipe?.includes('Magang')
+                                        : tipe?.includes('Magang')
                                             ? 'bg-yellow-100 text-yellow-800'
                                             : 'bg-purple-100 text-purple-700'
                                         }`}>
-                                        {job.tipe} • {job.kategori}
+                                        {tipe} • {kategori}
                                     </span>
 
                                     <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${isClosed ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
                                         }`}>
-                                        {job.status}
+                                        {statusVal}
                                     </span>
                                 </div>
-                                <h1 className="text-3xl lg:text-4xl font-extrabold text-blue-950">{job.posisi}</h1>
-                                <p className="text-blue-900 font-semibold text-lg mt-1">{job.perusahaan}</p>
+                                <h1 className="text-3xl lg:text-4xl font-extrabold text-blue-950">{posisi}</h1>
+                                <p className="text-blue-900 font-semibold text-lg mt-1">{perusahaan}</p>
                             </div>
                         </div>
 
@@ -119,7 +134,7 @@ export default function JobDetailPage() {
                                 </button>
                             ) : (
                                 <a
-                                    href={job.linkEksternal}
+                                    href={linkPendaftaran}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="w-full md:w-auto bg-blue-900 hover:bg-blue-800 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-lg text-center flex items-center justify-center gap-3 group"
@@ -137,7 +152,7 @@ export default function JobDetailPage() {
                             <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">📍</div>
                             <div>
                                 <p className="text-xs text-gray-400">Lokasi Penempatan</p>
-                                <p className="font-bold text-gray-800">{job.lokasi || 'Sesuai penempatan'}</p>
+                                <p className="font-bold text-gray-800">{lokasi}</p>
                             </div>
                         </div>
 
@@ -145,7 +160,7 @@ export default function JobDetailPage() {
                             <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">🗓️</div>
                             <div>
                                 <p className="text-xs text-gray-400">Periode</p>
-                                <p className="font-bold text-gray-800">{job.periode || 'Sesuai ketentuan'}</p>
+                                <p className="font-bold text-gray-800">{periode}</p>
                             </div>
                         </div>
 
@@ -153,7 +168,7 @@ export default function JobDetailPage() {
                             <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">👥</div>
                             <div>
                                 <p className="text-xs text-gray-400">Kuota Kebutuhan</p>
-                                <p className="font-bold text-gray-800">{job.kuota || 'Tidak dibatasi'}</p>
+                                <p className="font-bold text-gray-800">{kuota}</p>
                             </div>
                         </div>
 
@@ -161,7 +176,7 @@ export default function JobDetailPage() {
                             <div className="w-10 h-10 rounded-2xl bg-gray-50 flex items-center justify-center text-blue-900 font-bold border border-gray-200 shrink-0">⏳</div>
                             <div>
                                 <p className="text-xs text-gray-400">Batas Pendaftaran</p>
-                                <p className="font-bold text-red-600">{job.batas}</p>
+                                <p className="font-bold text-red-600">{batas}</p>
                             </div>
                         </div>
                     </div>
@@ -170,25 +185,27 @@ export default function JobDetailPage() {
                 {/* Content Details Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-                    {/* Left Column: Deskripsi & Kualifikasi (Paragraf sesuai database) */}
+                    {/* Left Column: Deskripsi & Kualifikasi */}
                     <div className="lg:col-span-2 space-y-8">
                         <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
                             <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
                                 <span className="text-yellow-500">//</span> Deskripsi Pekerjaan
                             </h2>
                             <p className="text-gray-600 leading-relaxed whitespace-pre-line">
-                                {job.deskripsi}
+                                {job.deskripsi || 'Belum ada deskripsi detail.'}
                             </p>
                         </div>
 
-                        <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
-                            <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                                <span className="text-yellow-500">//</span> Kualifikasi Kandidat
-                            </h2>
-                            <p className="text-gray-600 leading-relaxed whitespace-pre-line">
-                                {job.kualifikasi}
-                            </p>
-                        </div>
+                        {job.kualifikasi && (
+                            <div className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm">
+                                <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                                    <span className="text-yellow-500">//</span> Kualifikasi Kandidat
+                                </h2>
+                                <p className="text-gray-600 leading-relaxed whitespace-pre-line">
+                                    {job.kualifikasi}
+                                </p>
+                            </div>
+                        )}
                     </div>
 
                     {/* Right Column: Info Portal & Tautan */}
@@ -201,15 +218,15 @@ export default function JobDetailPage() {
                             <ul className="space-y-3 text-sm text-blue-100 relative z-10">
                                 <li className="flex justify-between border-b border-blue-900 pb-2">
                                     <span className="text-blue-300">Tipe:</span>
-                                    <span className="font-bold text-white">{job.tipe}</span>
+                                    <span className="font-bold text-white">{tipe}</span>
                                 </li>
                                 <li className="flex justify-between border-b border-blue-900 pb-2">
                                     <span className="text-blue-300">Bidang:</span>
-                                    <span className="font-bold text-white">{job.kategori}</span>
+                                    <span className="font-bold text-white">{kategori}</span>
                                 </li>
                                 <li className="flex justify-between">
                                     <span className="text-blue-300">Status:</span>
-                                    <span className="font-bold text-yellow-400">{job.status}</span>
+                                    <span className="font-bold text-yellow-400">{statusVal}</span>
                                 </li>
                             </ul>
                         </div>
@@ -222,7 +239,7 @@ export default function JobDetailPage() {
                             </p>
                             {!isClosed && (
                                 <a
-                                    href={job.linkEksternal}
+                                    href={linkPendaftaran}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="block w-full bg-yellow-400 hover:bg-yellow-500 text-blue-950 font-bold py-3 px-4 rounded-2xl text-center text-sm transition-colors shadow-sm"

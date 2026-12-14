@@ -32,7 +32,7 @@ export default function LowonganPage() {
                 throw new Error('Gagal mengambil data lowongan');
             }
             const data = await response.json();
-            setLowonganList(data);
+            setLowonganList(Array.isArray(data) ? data : (data.data ?? []));
         } catch (error) {
             console.error('Error fetch lowongan:', error);
             setIsError(true);
@@ -58,9 +58,23 @@ export default function LowonganPage() {
     };
 
     const filteredJobs = lowonganList.filter((job) => {
-        const matchesSearch = job.posisi.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            job.perusahaan.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesCategory = selectedCategory === "Semua" || job.kategori === selectedCategory;
+        const posisi = (job.posisi ?? job.judul_lowongan ?? "").toLowerCase();
+        const perusahaan = (job.perusahaan ?? job.nama_perusahaan ?? "").toLowerCase();
+        const kawasan = (job.kawasan_industri ?? "").toLowerCase();
+        const keyword = searchTerm.toLowerCase();
+
+        const matchesSearch =
+            posisi.includes(keyword) ||
+            perusahaan.includes(keyword) ||
+            kawasan.includes(keyword);
+
+        // Jika kolom kategori belum ada di DB, anggap lolos filter kategori selain "Semua"
+        const kategoriJob = job.kategori ?? "";
+        const matchesCategory =
+            selectedCategory === "Semua" ||
+            !kategoriJob ||
+            kategoriJob === selectedCategory;
+
         return matchesSearch && matchesCategory;
     });
 
@@ -186,52 +200,74 @@ export default function LowonganPage() {
                         initial="hidden" animate="visible" variants={staggerContainer}
                         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
                     >
-                        {filteredJobs.map((job) => (
-                            <motion.div
-                                key={job.id}
-                                variants={fadeInUp}
-                                className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
-                            >
-                                <div>
-                                    <div className="flex justify-between items-start mb-6">
-                                        <div className="w-14 h-14 bg-blue-50 text-blue-900 rounded-2xl flex items-center justify-center font-extrabold text-lg border border-blue-100">
-                                            {job.logo || 'CDC'}
+                        {filteredJobs.map((job) => {
+                            const jobId = job.id ?? job.id_lowongan;
+                            const judulPosisi = job.posisi ?? job.judul_lowongan;
+                            const namaPerusahaan = job.perusahaan ?? job.nama_perusahaan;
+                            const tipeBadge = job.tipe ?? job.status_lowongan ?? 'Dibuka';
+                            const lokasiInfo = job.lokasi ?? [job.kawasan_industri, job.sistem_kerja].filter(Boolean).join(' • ');
+                            const batasInfo = job.batas ?? job.deskripsi;
+
+                            return (
+                                <motion.div
+                                    key={jobId}
+                                    variants={fadeInUp}
+                                    className="bg-white rounded-3xl p-8 border border-gray-200 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between"
+                                >
+                                    <div>
+                                        <div className="flex justify-between items-start mb-6">
+                                            <div className="w-14 h-14 bg-blue-50 text-blue-900 rounded-2xl flex items-center justify-center font-extrabold text-lg border border-blue-100 overflow-hidden">
+                                                {job.logo_foto ? (
+                                                    <img
+                                                        src={job.logo_foto}
+                                                        alt={namaPerusahaan}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <span>{job.logo || 'CDC'}</span>
+                                                )}
+                                            </div>
+                                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${tipeBadge === 'Full-Time' || tipeBadge === 'Dibuka'
+                                                ? 'bg-green-100 text-green-700'
+                                                : tipeBadge?.includes('Magang')
+                                                    ? 'bg-yellow-100 text-yellow-800'
+                                                    : 'bg-purple-100 text-purple-700'
+                                                }`}>
+                                                {tipeBadge}
+                                            </span>
                                         </div>
-                                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${job.tipe === 'Full-Time' ? 'bg-green-100 text-green-700' :
-                                            job.tipe?.includes('Magang') ? 'bg-yellow-100 text-yellow-800' : 'bg-purple-100 text-purple-700'
-                                            }`}>
-                                            {job.tipe}
-                                        </span>
+
+                                        <h3 className="text-xl font-bold text-gray-900 mb-2 leading-snug">{judulPosisi}</h3>
+                                        <p className="text-blue-900 font-semibold text-sm mb-4">{namaPerusahaan}</p>
+
+                                        <div className="space-y-2 text-xs text-gray-500 mb-6">
+                                            {lokasiInfo && (
+                                                <p className="flex items-center gap-2">
+                                                    <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                                    <span>{lokasiInfo}</span>
+                                                </p>
+                                            )}
+                                            {batasInfo && (
+                                                <p className="flex items-center gap-2">
+                                                    <svg className="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                    <span>{job.batas ? <>Batas: <strong className="text-gray-700">{job.batas}</strong></> : batasInfo}</span>
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
 
-                                    <h3 className="text-xl font-bold text-gray-900 mb-2 leading-snug">{job.posisi}</h3>
-                                    <p className="text-blue-900 font-semibold text-sm mb-4">{job.perusahaan}</p>
-
-                                    <div className="space-y-2 text-xs text-gray-500 mb-6">
-                                        {job.lokasi && (
-                                            <p className="flex items-center gap-2">
-                                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                                                <span>{job.lokasi}</span>
-                                            </p>
-                                        )}
-                                        <p className="flex items-center gap-2">
-                                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                            <span>Batas: <strong className="text-gray-700">{job.batas}</strong></span>
-                                        </p>
+                                    <div className="pt-6 border-t border-gray-100">
+                                        <Link
+                                            to={`/lowongan/${jobId}`}
+                                            className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-2xl transition-colors text-sm flex items-center justify-center gap-2 shadow-md group"
+                                        >
+                                            <span>Lihat Detail Lowongan</span>
+                                            <span className="group-hover:translate-x-1 transition-transform">→</span>
+                                        </Link>
                                     </div>
-                                </div>
-
-                                <div className="pt-6 border-t border-gray-100">
-                                    <Link
-                                        to={`/lowongan/${job.id}`}
-                                        className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-2xl transition-colors text-sm flex items-center justify-center gap-2 shadow-md group"
-                                    >
-                                        <span>Lihat Detail Lowongan</span>
-                                        <span className="group-hover:translate-x-1 transition-transform">→</span>
-                                    </Link>
-                                </div>
-                            </motion.div>
-                        ))}
+                                </motion.div>
+                            );
+                        })}
                     </motion.div>
                 ) : (
                     <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
