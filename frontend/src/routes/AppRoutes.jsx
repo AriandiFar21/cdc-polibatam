@@ -28,7 +28,6 @@ import TracerStudy from "../pages/admin/TracerStudy";
 import TipsArtikel from "../pages/admin/TipsArtikel";
 import Faq from "../pages/admin/Faq";
 
-// Layout Khusus Publik (Navbar & Footer Hanya Muncul di Sini)
 const PublicLayout = () => {
   return (
     <>
@@ -39,10 +38,8 @@ const PublicLayout = () => {
   );
 };
 
-// Pengaman Rute Admin (Mencegah Akses Tanpa Token JWT)
 const ProtectedAdminRoute = () => {
   const token = localStorage.getItem("token");
-
   return token ? <Outlet /> : <Navigate to="/admin/login" replace />;
 };
 
@@ -50,7 +47,7 @@ export default function AppRoutes() {
   return (
     <Router>
       <Routes>
-        {/* ----------------- RUTE PUBLIK (MAHASISWA / ALUMNI) ----------------- */}
+        {/* ----------------- RUTE PUBLIK ----------------- */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/lowongan" element={<LowonganPage />} />
@@ -64,14 +61,9 @@ export default function AppRoutes() {
 
         {/* ----------------- RUTE ADMIN ----------------- */}
         <Route path="/admin/login" element={<LoginPage />} />
+        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
 
-        {/* Redirect otomatis jika akses /admin saja */}
-        <Route
-          path="/admin"
-          element={<Navigate to="/admin/dashboard" replace />}
-        />
-
-        {/* Rute Admin Terproteksi */}
+        {/* Keenam rute di bawah ini sudah cocok 100% dengan Sidebar.jsx */}
         <Route element={<ProtectedAdminRoute />}>
           <Route path="/admin/dashboard" element={<DashboardPage />} />
           <Route path="/admin/lowongan" element={<KelolaLowongan />} />
@@ -81,7 +73,7 @@ export default function AppRoutes() {
           <Route path="/admin/faq" element={<Faq />} />
         </Route>
 
-        {/* Fallback jika URL tidak ditemukan (Menampilkan Halaman 404 Kustom) */}
+        {/* Fallback 404 */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Router>
