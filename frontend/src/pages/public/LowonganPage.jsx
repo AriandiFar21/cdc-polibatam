@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../../config/api';
+
+const API_BASE_URL = 'http://localhost:5050';
 
 const fadeInUp = {
     hidden: { opacity: 0, y: 30 },
@@ -23,8 +24,8 @@ const KAWASAN_OPTIONS = [
 
 export default function LowonganPage() {
     const [lowonganList, setLowonganList] = useState([]);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("Semua");
+    const [searchTerm, setSearchTerm] = useState('');
+    const [selectedKawasan, setSelectedKawasan] = useState('Semua');
     const [isLoading, setIsLoading] = useState(true);
     const [isError, setIsError] = useState(false);
     const [searchError, setSearchError] = useState('');
@@ -51,6 +52,7 @@ export default function LowonganPage() {
     useEffect(() => {
         fetchLowongan();
     }, []);
+
     const handleSearchChange = (e) => {
         const value = e.target.value;
         setSearchTerm(value);
@@ -64,9 +66,9 @@ export default function LowonganPage() {
     };
 
     const filteredJobs = lowonganList.filter((job) => {
-        const posisi = (job.posisi ?? job.judul_lowongan ?? "").toLowerCase();
-        const perusahaan = (job.perusahaan ?? job.nama_perusahaan ?? "").toLowerCase();
-        const kawasan = (job.kawasan_industri ?? "").toLowerCase();
+        const posisi = (job.posisi ?? job.judul_lowongan ?? '').toLowerCase();
+        const perusahaan = (job.perusahaan ?? job.nama_perusahaan ?? '').toLowerCase();
+        const kawasan = (job.kawasan_industri ?? job.lokasi ?? '').toLowerCase();
         const keyword = searchTerm.toLowerCase();
 
         const matchesSearch =
@@ -74,14 +76,11 @@ export default function LowonganPage() {
             perusahaan.includes(keyword) ||
             kawasan.includes(keyword);
 
-        // Jika kolom kategori belum ada di DB, anggap lolos filter kategori selain "Semua"
-        const kategoriJob = job.kategori ?? "";
-        const matchesCategory =
-            selectedCategory === "Semua" ||
-            !kategoriJob ||
-            kategoriJob === selectedCategory;
+        const matchesKawasan =
+            selectedKawasan === 'Semua' ||
+            kawasan.includes(selectedKawasan.toLowerCase());
 
-        return matchesSearch && matchesCategory;
+        return matchesSearch && matchesKawasan;
     });
 
     return (
@@ -202,13 +201,15 @@ export default function LowonganPage() {
                         <h3 className="text-xl font-bold text-gray-900 mb-2">Terjadi kesalahan jaringan.</h3>
                         <p className="text-gray-500 font-medium mb-6">Pastikan server backend berjalan dan coba lagi.</p>
                         <button
+                            type="button"
                             onClick={fetchLowongan}
-                            className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md"
+                            className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md cursor-pointer"
                         >
                             Muat Ulang
                         </button>
                     </div>
                 ) : filteredJobs.length > 0 ? (
+                    /* 3. NORMAL STATE */
                     <motion.div
                         initial="hidden" animate="visible" variants={staggerContainer}
                         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
@@ -240,12 +241,13 @@ export default function LowonganPage() {
                                                     <span>{job.logo || 'CDC'}</span>
                                                 )}
                                             </div>
-                                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${tipeBadge === 'Full-Time' || tipeBadge === 'Dibuka'
-                                                ? 'bg-green-100 text-green-700'
-                                                : tipeBadge?.includes('Magang')
-                                                    ? 'bg-yellow-100 text-yellow-800'
-                                                    : 'bg-purple-100 text-purple-700'
-                                                }`}>
+                                            <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                                tipeBadge === 'Full-Time' || tipeBadge === 'Dibuka'
+                                                    ? 'bg-green-100 text-green-700'
+                                                    : tipeBadge?.includes('Magang')
+                                                        ? 'bg-yellow-100 text-yellow-800'
+                                                        : 'bg-purple-100 text-purple-700'
+                                            }`}>
                                                 {tipeBadge}
                                             </span>
                                         </div>
@@ -281,6 +283,10 @@ export default function LowonganPage() {
                                 </motion.div>
                             );
                         })}
+                    </motion.div>
+                ) : (
+                    /* 4. EMPTY STATE */
+                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm px-6">
                         <div className="w-16 h-16 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto mb-4">
                             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />

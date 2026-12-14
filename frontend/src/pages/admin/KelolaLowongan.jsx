@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Header from '../../Admin/Header';
 import Sidebar from '../../Admin/Sidebar';
-import { API_BASE_URL } from '../../config/api';
 import {
   Briefcase, CheckCircle2, AlertCircle, Search, Plus, ExternalLink,
   ChevronLeft, ChevronRight, Eye, Pencil, Trash2, X, Copy, RefreshCw, Check
 } from 'lucide-react';
 
+const API_BASE_URL = 'http://localhost:5050';
 const TIPE_LIST = ['Full-Time', 'Magang Kerja Sama', 'Magang Mandiri', 'Contract'];
 const KATEGORI_LIST = ['IT & Software', 'Engineering', 'Administration', 'Creative', 'Manufacturing'];
 const INPUT_CLS = 'w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500';
@@ -40,13 +40,22 @@ export default function KelolaLowongan() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const getAuthHeaders = (includeJson = true) => {
+    const token = localStorage.getItem('token');
+    return {
+      ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
   const fetchLowongan = async () => {
     setIsLoading(true);
     setFetchError('');
     try {
       const res = await fetch(`${API_BASE_URL}/lowongan`);
       if (!res.ok) throw new Error('Gagal memuat data dari server.');
-      setLowonganData(await res.json());
+      const data = await res.json();
+      setLowonganData(Array.isArray(data) ? data : data.data || []);
     } catch (err) {
       setFetchError('Gagal terhubung ke backend (port 5050). Pastikan Express & MySQL XAMPP berjalan.');
     } finally {
@@ -114,9 +123,14 @@ export default function KelolaLowongan() {
       const url = modal.isEdit ? `${API_BASE_URL}/lowongan/${formData.id}` : `${API_BASE_URL}/lowongan`;
       const res = await fetch(url, {
         method: modal.isEdit ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify(payload),
       });
+      if (res.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/admin/login';
+        return;
+      }
       if (!res.ok) throw new Error('Gagal menyimpan data lowongan.');
       await fetchLowongan();
       setModal({ type: null, isEdit: false, item: null });
@@ -133,9 +147,14 @@ export default function KelolaLowongan() {
     try {
       const res = await fetch(`${API_BASE_URL}/lowongan/${item.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ ...item, status: newStatus }),
       });
+      if (res.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/admin/login';
+        return;
+      }
       if (!res.ok) throw new Error();
       setLowonganData((prev) => prev.map((r) => (r.id === item.id ? { ...r, status: newStatus } : r)));
       notify(`Status diubah menjadi ${newStatus}.`);
@@ -148,7 +167,15 @@ export default function KelolaLowongan() {
     if (!modal.item) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/lowongan/${modal.item.id}`, { method: 'DELETE' });
+      const res = await fetch(`${API_BASE_URL}/lowongan/${modal.item.id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(false),
+      });
+      if (res.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/admin/login';
+        return;
+      }
       if (!res.ok) throw new Error();
       setLowonganData((prev) => prev.filter((r) => r.id !== modal.item.id));
       setModal({ type: null, isEdit: false, item: null });
@@ -212,6 +239,7 @@ export default function KelolaLowongan() {
               <button onClick={() => openFormModal()} className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
                 <Plus className="w-4 h-4" /><span>Tambah Lowongan</span>
               </button>
+            </div>
           </div>
 
           {/* Filter Bar */}
