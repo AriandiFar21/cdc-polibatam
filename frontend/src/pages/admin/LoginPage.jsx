@@ -51,10 +51,10 @@ export default function LoginPage() {
       {/* Header */}
       <header className="w-full px-4 sm:px-6 py-4 flex flex-col sm:flex-row justify-between items-center bg-white border-b border-slate-200 gap-4 sm:gap-0">
         <div className="flex items-center gap-3">
-          <img
-            src="/logo-polibatam.png"
-            alt="Logo CDC"
-            className="h-8 sm:h-10 w-auto object-contain"
+          <img 
+            src="/logo-polibatam.png" 
+            alt="Logo CDC" 
+            className="h-8 sm:h-10 w-auto object-contain" 
           />
           <div>
             <div className="flex items-center gap-2">
@@ -66,7 +66,7 @@ export default function LoginPage() {
             <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Politeknik Negeri Batam</span>
           </div>
         </div>
-        <button
+        <button 
           type="button"
           onClick={() => navigate('/')}
           className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
@@ -86,7 +86,7 @@ export default function LoginPage() {
                 SISTEM AUTENTIKASI PENGELOLA
               </div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#1b3a8a] leading-[1.1] mb-3 sm:mb-5 tracking-tight">
-                Login Admin CDC<br className="hidden sm:block" />Politeknik Negeri Batam
+                Login Admin CDC<br className="hidden sm:block"/>Politeknik Negeri Batam
               </h1>
               <p className="text-slate-500 text-xs sm:text-sm md:text-base leading-relaxed pr-0 lg:pr-10">
                 Selamat datang di Portal Admin CDC Politeknik Negeri Batam. Silakan masukkan kredensial Anda untuk mengakses sistem pengelolaan informasi karier, magang, dan agenda.
@@ -123,7 +123,7 @@ export default function LoginPage() {
           {/* Kolom Kiri: Form Box Biru */}
           <div className="bg-[#1b3a8a] text-white rounded-2xl sm:rounded-[2rem] p-6 sm:p-8 md:p-12 shadow-2xl flex flex-col justify-center order-2 md:order-1">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-bold mb-6 sm:mb-10 text-center leading-snug">
-              Login CDC Politeknik Negeri<br className="hidden sm:block" />Polibatam
+              Login CDC Politeknik Negeri<br className="hidden sm:block"/>Polibatam
             </h2>
 
             {errorMessage && (

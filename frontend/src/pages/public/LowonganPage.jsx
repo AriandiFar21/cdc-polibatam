@@ -13,14 +13,21 @@ const staggerContainer = {
     visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
 };
 
+const KAWASAN_OPTIONS = [
+    'Semua',
+    'Batamindo Industrial Park',
+    'Kawasan Industri Batu Ampar',
+    'Panbil Industrial Estate',
+    'Kabil Integrated Estate',
+];
+
 export default function LowonganPage() {
     const [lowonganList, setLowonganList] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("Semua");
-
     const [isLoading, setIsLoading] = useState(true);
     const [isError, setIsError] = useState(false);
-    const [searchError, setSearchError] = useState("");
+    const [searchError, setSearchError] = useState('');
 
     // Ambil data lowongan aktif dari backend MySQL
     const fetchLowongan = async () => {
@@ -44,16 +51,15 @@ export default function LowonganPage() {
     useEffect(() => {
         fetchLowongan();
     }, []);
-
     const handleSearchChange = (e) => {
         const value = e.target.value;
         setSearchTerm(value);
 
         const invalidPattern = /[@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/;
         if (invalidPattern.test(value)) {
-            setSearchError("Format pencarian tidak valid (tidak boleh pakai simbol)");
+            setSearchError('Format pencarian tidak valid (tidak boleh pakai simbol)');
         } else {
-            setSearchError("");
+            setSearchError('');
         }
     };
 
@@ -95,18 +101,20 @@ export default function LowonganPage() {
                         Lowongan Pekerjaan <span className="text-blue-600">Terbaru</span>
                     </motion.h1>
                     <motion.p variants={fadeInUp} className="text-gray-600 text-lg">
-                        Temukan peluang karier terbaik dari ratusan perusahaan mitra industri Politeknik Negeri Batam. Klik "Lihat Detail" untuk informasi lengkap.
+                        Temukan peluang karier terbaik dari ratusan perusahaan mitra industri Politeknik Negeri Batam. Klik &ldquo;Lihat Detail&rdquo; untuk informasi lengkap.
                     </motion.p>
                 </motion.div>
 
-                {/* Search Bar & Filter Section */}
+                {/* Search Bar & Filter Kawasan Section */}
                 <motion.div
                     initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-                    className="bg-white p-6 rounded-3xl shadow-sm border border-gray-200 mb-12 flex flex-col md:flex-row gap-4 items-center justify-between"
+                    className="bg-white p-6 rounded-3xl shadow-sm border border-gray-200 mb-12 flex flex-col lg:flex-row gap-4 items-center justify-between"
                 >
                     <div className="relative w-full md:w-96">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-gray-400">
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
                         </span>
 
                         <input
@@ -114,10 +122,11 @@ export default function LowonganPage() {
                             placeholder="Cari posisi atau perusahaan..."
                             value={searchTerm}
                             onChange={handleSearchChange}
-                            className={`w-full pl-12 pr-10 py-3 rounded-2xl focus:outline-none text-sm transition-all ${searchError
-                                ? 'bg-red-50 border-2 border-red-500 text-red-900 placeholder-red-300 focus:ring-2 focus:ring-red-400'
-                                : 'bg-gray-50 border border-gray-200 text-gray-800 focus:ring-2 focus:ring-blue-900'
-                                }`}
+                            className={`w-full pl-12 pr-10 py-3 rounded-2xl focus:outline-none text-sm transition-all ${
+                                searchError
+                                    ? 'bg-red-50 border-2 border-red-500 text-red-900 placeholder-red-300 focus:ring-2 focus:ring-red-400'
+                                    : 'bg-gray-50 border border-gray-200 text-gray-800 focus:ring-2 focus:ring-blue-900'
+                            }`}
                         />
 
                         {searchError && (
@@ -135,23 +144,26 @@ export default function LowonganPage() {
                         )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
-                        {["Semua", "IT & Software", "Engineering", "Administration", "Creative", "Manufacturing"].map((cat, idx) => (
+                    {/* Filter Kawasan Industri */}
+                    <div className="flex flex-wrap gap-2 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0">
+                        {KAWASAN_OPTIONS.map((kawasan) => (
                             <button
-                                key={idx}
-                                onClick={() => setSelectedCategory(cat)}
-                                className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all ${selectedCategory === cat
-                                    ? 'bg-blue-900 text-white shadow-md'
-                                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                                    }`}
+                                key={kawasan}
+                                type="button"
+                                onClick={() => setSelectedKawasan(kawasan)}
+                                className={`px-4 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                    selectedKawasan === kawasan
+                                        ? 'bg-blue-900 text-white shadow-md'
+                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                }`}
                             >
-                                {cat}
+                                {kawasan}
                             </button>
                         ))}
                     </div>
                 </motion.div>
 
-                {/* CONDITIONAL RENDERING: LOADING, ERROR, EMPTY, ATAU GRID DATA */}
+                {/* CONDITIONAL RENDERING: LOADING, ERROR, NORMAL, ATAU EMPTY */}
                 {isLoading ? (
                     <div className="space-y-8">
                         <div className="flex justify-center my-4">
@@ -180,7 +192,8 @@ export default function LowonganPage() {
                         </div>
                     </div>
                 ) : isError ? (
-                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
+                    /* 2. ERROR STATE */
+                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm px-6">
                         <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
                             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -268,19 +281,21 @@ export default function LowonganPage() {
                                 </motion.div>
                             );
                         })}
-                    </motion.div>
-                ) : (
-                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
                         <div className="w-16 h-16 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto mb-4">
                             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                         </div>
                         <h3 className="text-xl font-bold text-gray-900 mb-2">Belum ada lowongan yang cocok dengan filter Anda.</h3>
-                        <p className="text-gray-500 font-medium text-sm mb-6">Coba cari dengan kata kunci lain atau ubah kategori pilihan Anda.</p>
+                        <p className="text-gray-500 font-medium text-sm mb-6">Coba cari dengan kata kunci lain atau ubah kawasan pilihan Anda.</p>
                         <button
-                            onClick={() => { setSearchTerm(""); setSelectedCategory("Semua"); setSearchError(""); }}
-                            className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md"
+                            type="button"
+                            onClick={() => {
+                                setSearchTerm('');
+                                setSelectedKawasan('Semua');
+                                setSearchError('');
+                            }}
+                            className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md cursor-pointer"
                         >
                             Reset Filter Pencarian
                         </button>
