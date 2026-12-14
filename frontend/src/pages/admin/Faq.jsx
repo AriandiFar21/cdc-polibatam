@@ -367,7 +367,7 @@ export default function KelolaFaq() {
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between">
               <div>
                 <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase">
-                  PEMBARUAN
+                  PEMBARUANs
                 </p>
                 <p className="text-xl md:text-2xl font-black text-slate-900 mt-1">
                   {latestDate}

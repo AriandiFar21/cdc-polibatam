@@ -54,7 +54,7 @@ export default function LoginPage() {
           onClick={() => navigate('/')}
           className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
         >
-          <ArrowLeft size={16} /> Kembali ke Portal Publik
+          <ArrowLeft size={16} /> Kembali ke Portal Publiks
         </button>
       </header>
 

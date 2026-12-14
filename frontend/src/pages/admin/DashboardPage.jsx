@@ -270,7 +270,7 @@ export default function DashboardPage() {
 
                     <tr className="hover:bg-slate-50/50 transition-colors">
                       <td className="p-3 md:p-4">
-                        <p className="font-bold text-slate-900 text-xs md:text-sm">PT Shimano Batam</p>
+                        <p className="font-bold text-slate-900 text-xs md:text-sm">PT Shimano Batams</p>
                         <p className="text-[9px] md:text-[10px] text-slate-400 mt-0.5">Mukakuning, Batam</p>
                       </td>
                       <td className="p-3 md:p-4">

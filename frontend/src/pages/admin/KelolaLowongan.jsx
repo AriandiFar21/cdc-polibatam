@@ -275,7 +275,7 @@ export default function KelolaLowongan() {
               className="w-full sm:w-auto justify-center bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Lowongan</span>
+              <span>Tambah Lowongans</span>
             </button>
           </div>
 

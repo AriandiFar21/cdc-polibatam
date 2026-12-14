@@ -284,7 +284,7 @@ export default function InformasiMagang() {
               <div>
                 <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase">LOWONGAN DITUTUP</p>
                 <p className="text-xl md:text-2xl font-black text-slate-900 mt-0.5">
-                  {totalTutup} <span className="text-xs font-normal text-slate-500">Arsip</span>
+                  {totalTutup} <span className="text-xs font-normal text-slate-500">Arsips</span>
                 </p>
               </div>
               <div className="p-2.5 bg-slate-100 text-slate-600 rounded-lg">
