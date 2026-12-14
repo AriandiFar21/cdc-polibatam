@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowLeft, ShieldCheck, LifeBuoy } from 'lucide-react';
 
 const LOGIN_URL = 'http://localhost:5050/login';
-
+  
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -17,9 +17,9 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMessage('');
 
-    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
-    if (!passwordRegex.test(password)) {
-      setErrorMessage('Password minimal 8 karakter serta kombinasi huruf dan angka.');
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername || !password) {
+      setErrorMessage('Username/NIP/NIDN dan password wajib diisi.');
       return;
     }
 
@@ -28,17 +28,30 @@ export default function LoginPage() {
       const response = await fetch(LOGIN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          username: trimmedUsername,
+          password,
+          rememberMe,
+        }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (!response.ok || !data.token) {
+      if (!response.ok) {
         throw new Error(data.message || 'Login gagal. Periksa username dan password.');
       }
 
-      localStorage.setItem('token', data.token);
-      navigate('/admin/dashboard', { replace: true });
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+      localStorage.setItem('isAdminLoggedIn', 'true');
+      if (rememberMe) {
+        localStorage.setItem('rememberedAdminUsername', trimmedUsername);
+      } else {
+        localStorage.removeItem('rememberedAdminUsername');
+      }
+
+      navigate('/admin', { replace: true });
     } catch (err) {
       setErrorMessage(err.message || 'Tidak dapat terhubung ke server.');
     } finally {
@@ -63,13 +76,15 @@ export default function LoginPage() {
                 ADMIN
               </span>
             </div>
-            <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Politeknik Negeri Batam</span>
+            <span className="text-[10px] sm:text-xs text-slate-500 font-medium">
+              Politeknik Negeri Batam
+            </span>
           </div>
         </div>
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
+          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
         >
           <ArrowLeft size={16} /> Kembali ke Portal Publik
         </button>
@@ -82,11 +97,13 @@ export default function LoginPage() {
           <div className="flex flex-col space-y-4 sm:space-y-6 order-1 md:order-2">
             <div>
               <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full mb-3 sm:mb-5">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                 SISTEM AUTENTIKASI PENGELOLA
               </div>
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#1b3a8a] leading-[1.1] mb-3 sm:mb-5 tracking-tight">
-                Login Admin CDC<br className="hidden sm:block" />Politeknik Negeri Batam
+                Login Admin CDC
+                <br className="hidden sm:block" />
+                Politeknik Negeri Batam
               </h1>
               <p className="text-slate-500 text-xs sm:text-sm md:text-base leading-relaxed pr-0 lg:pr-10">
                 Selamat datang di Portal Admin CDC Politeknik Negeri Batam. Silakan masukkan kredensial Anda untuk mengakses sistem pengelolaan informasi karier, magang, dan agenda.
@@ -101,7 +118,7 @@ export default function LoginPage() {
               />
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center px-1 sm:px-2 pb-1 text-[9px] sm:text-[10px] md:text-xs text-slate-500 font-medium gap-1 sm:gap-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 flex-shrink-0"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 flex-shrink-0" />
                   <span className="truncate">Dokumentasi Kegiatan CDC Politeknik Negeri Batam</span>
                 </div>
                 <span className="pl-3 sm:pl-0">Gedung Utama Polibatam</span>
@@ -123,7 +140,9 @@ export default function LoginPage() {
           {/* Kolom Kiri: Form Box Biru */}
           <div className="bg-[#1b3a8a] text-white rounded-2xl sm:rounded-[2rem] p-6 sm:p-8 md:p-12 shadow-2xl flex flex-col justify-center order-2 md:order-1">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-bold mb-6 sm:mb-10 text-center leading-snug">
-              Login CDC Politeknik Negeri<br className="hidden sm:block" />Polibatam
+              Login CDC Politeknik Negeri
+              <br className="hidden sm:block" />
+              Polibatam
             </h2>
 
             {errorMessage && (
@@ -134,7 +153,9 @@ export default function LoginPage() {
 
             <form onSubmit={handleLogin} className="space-y-4 sm:space-y-5">
               <div>
-                <label className="block text-xs sm:text-sm font-medium mb-1.5 sm:mb-2">Username / NIP / NIDN</label>
+                <label className="block text-xs sm:text-sm font-medium mb-1.5 sm:mb-2">
+                  Username / NIP / NIDN
+                </label>
                 <input
                   type="text"
                   value={username}
@@ -148,7 +169,10 @@ export default function LoginPage() {
               <div>
                 <div className="flex justify-between items-center mb-1.5 sm:mb-2">
                   <label className="block text-xs sm:text-sm font-medium">Password</label>
-                  <a href="#" className="text-[10px] sm:text-xs text-blue-200 hover:text-white transition-colors">
+                  <a
+                    href="#"
+                    className="text-[10px] sm:text-xs text-blue-200 hover:text-white transition-colors"
+                  >
                     Lupa Password?
                   </a>
                 </div>
@@ -164,9 +188,13 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-slate-400 hover:text-slate-600 focus:outline-none"
+                    className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={16} className="sm:w-[18px] sm:h-[18px]" /> : <Eye size={16} className="sm:w-[18px] sm:h-[18px]" />}
+                    {showPassword ? (
+                      <EyeOff size={16} className="sm:w-[18px] sm:h-[18px]" />
+                    ) : (
+                      <Eye size={16} className="sm:w-[18px] sm:h-[18px]" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -179,7 +207,10 @@ export default function LoginPage() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-3 h-3 sm:w-4 sm:h-4 rounded text-blue-600 bg-white border-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
                 />
-                <label htmlFor="remember" className="text-[10px] sm:text-sm font-medium text-blue-100 cursor-pointer">
+                <label
+                  htmlFor="remember"
+                  className="text-[10px] sm:text-sm font-medium text-blue-100 cursor-pointer"
+                >
                   Ingat saya di perangkat ini
                 </label>
               </div>
@@ -200,10 +231,14 @@ export default function LoginPage() {
       <footer className="w-full px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row justify-between items-center text-[10px] sm:text-xs text-slate-400 font-medium border-t border-slate-200 mt-auto bg-white text-center md:text-left gap-2 sm:gap-0">
         <p>© 2026 Career Development Center (CDC) Politeknik Negeri Batam • All Rights Reserved</p>
         <div className="flex items-center gap-2 sm:gap-4 mt-1 sm:mt-0">
-          <a href="#" className="hover:text-slate-600 transition-colors">Kebijakan Privasi</a>
+          <a href="#" className="hover:text-slate-600 transition-colors">
+            Kebijakan Privasi
+          </a>
           <span className="hidden sm:inline">•</span>
           <span className="sm:hidden">|</span>
-          <a href="#" className="hover:text-slate-600 transition-colors">Syarat &amp; Ketentuan</a>
+          <a href="#" className="hover:text-slate-600 transition-colors">
+            Syarat &amp; Ketentuan
+          </a>
         </div>
       </footer>
     </div>

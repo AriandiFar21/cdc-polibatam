@@ -56,7 +56,6 @@ export default function Navbar() {
                 }`}
         >
             <div className="max-w-7xl mx-auto px-6 lg:px-12 flex justify-between items-center">
-
                 {/* Logo & Brand */}
                 <Link
                     to="/"
@@ -68,7 +67,10 @@ export default function Navbar() {
                         className="h-11 w-auto object-contain"
                     />
                     <div className="flex flex-col leading-tight">
-                        <span className={`font-extrabold text-base tracking-tight ${isSolid ? 'text-blue-950' : 'text-white'}`}>
+                        <span
+                            className={`font-extrabold text-base tracking-tight ${isSolid ? 'text-blue-950' : 'text-white'
+                                }`}
+                        >
                             CDC
                         </span>
                         <span className="font-bold text-[11px] tracking-widest text-yellow-400 mt-0.5">
@@ -92,16 +94,23 @@ export default function Navbar() {
                         Agenda Karier
                     </Link>
 
-                    {/* Dropdown 1: Program & Ekosistem */}
+                    {/* Dropdown 1: Ekosistem Karier */}
                     <div className="relative">
                         <button
                             type="button"
                             onClick={() => setOpenDropdown(openDropdown === 'program' ? null : 'program')}
-                            className={`flex items-center gap-1.5 cursor-pointer hover:text-yellow-400 transition-colors focus:outline-none py-2 ${isActive('/pemetaan') ? (isSolid ? 'text-blue-900 font-extrabold' : 'text-yellow-400 font-extrabold') : ''
+                            className={`flex items-center gap-1.5 cursor-pointer hover:text-yellow-400 transition-colors focus:outline-none py-2 ${isActive('/pemetaan')
+                                ? isSolid
+                                    ? 'text-blue-900 font-extrabold'
+                                    : 'text-yellow-400 font-extrabold'
+                                : ''
                                 }`}
                         >
                             <span>Ekosistem Karier</span>
-                            <span className={`text-[10px] transition-transform duration-200 ${openDropdown === 'program' ? 'rotate-180' : ''}`}>
+                            <span
+                                className={`text-[10px] transition-transform duration-200 ${openDropdown === 'program' ? 'rotate-180' : ''
+                                    }`}
+                            >
                                 ▼
                             </span>
                         </button>
@@ -121,7 +130,7 @@ export default function Navbar() {
                                     >
                                         Informasi Magang
                                     </Link>
-                                    <div className="my-1.5 border-t border-gray-100"></div>
+                                    <div className="my-1.5 border-t border-gray-100" />
                                     <span className="block px-5 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">
                                         Tautan Kampus
                                     </span>
@@ -161,7 +170,10 @@ export default function Navbar() {
                                 }`}
                         >
                             <span>Informasi</span>
-                            <span className={`text-[10px] transition-transform duration-200 ${openDropdown === 'info' ? 'rotate-180' : ''}`}>
+                            <span
+                                className={`text-[10px] transition-transform duration-200 ${openDropdown === 'info' ? 'rotate-180' : ''
+                                    }`}
+                            >
                                 ▼
                             </span>
                         </button>
@@ -187,7 +199,7 @@ export default function Navbar() {
                                     >
                                         Tips &amp; Artikel Karier
                                     </Link>
-                                    <div className="my-1.5 border-t border-gray-100"></div>
+                                    <div className="my-1.5 border-t border-gray-100" />
                                     <Link
                                         to="/faq"
                                         className="block px-5 py-2.5 text-sm hover:bg-blue-50 hover:text-blue-900 font-medium transition-colors"
@@ -219,14 +231,25 @@ export default function Navbar() {
                     <button
                         type="button"
                         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                        className={`focus:outline-none p-1.5 rounded-lg ${isSolid ? 'text-blue-900' : 'text-white'}`}
+                        className={`focus:outline-none p-1.5 rounded-lg ${isSolid ? 'text-blue-900' : 'text-white'
+                            }`}
                         aria-label="Toggle Menu"
                     >
                         <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             {isMobileMenuOpen ? (
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2.5"
+                                    d="M6 18L18 6M6 6l12 12"
+                                />
                             ) : (
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h16m-7 6h7" />
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2.5"
+                                    d="M4 6h16M4 12h16m-7 6h7"
+                                />
                             )}
                         </svg>
                     </button>
@@ -261,7 +284,12 @@ export default function Navbar() {
                                 className="w-full flex justify-between items-center py-1 text-left hover:text-blue-900"
                             >
                                 <span>Ekosistem Karier</span>
-                                <span className={`text-xs transition-transform ${mobileAccordion === 'program' ? 'rotate-180' : ''}`}>▼</span>
+                                <span
+                                    className={`text-xs transition-transform ${mobileAccordion === 'program' ? 'rotate-180' : ''
+                                        }`}
+                                >
+                                    ▼
+                                </span>
                             </button>
                             {mobileAccordion === 'program' && (
                                 <div className="flex flex-col pl-3 mt-2 gap-2.5 border-l-2 border-blue-900 text-gray-600 font-medium">
@@ -298,7 +326,12 @@ export default function Navbar() {
                                 className="w-full flex justify-between items-center py-1 text-left hover:text-blue-900"
                             >
                                 <span>Informasi</span>
-                                <span className={`text-xs transition-transform ${mobileAccordion === 'info' ? 'rotate-180' : ''}`}>▼</span>
+                                <span
+                                    className={`text-xs transition-transform ${mobileAccordion === 'info' ? 'rotate-180' : ''
+                                        }`}
+                                >
+                                    ▼
+                                </span>
                             </button>
                             {mobileAccordion === 'info' && (
                                 <div className="flex flex-col pl-3 mt-2 gap-2.5 border-l-2 border-blue-900 text-gray-600 font-medium">

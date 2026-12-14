@@ -6,10 +6,6 @@ import LowonganPage from '../pages/public/LowonganPage';
 import JobDetailPage from '../pages/public/JobDetailPage';
 import PemetaanPage from '../pages/public/PemetaanPage';
 import TentangKamiPage from '../pages/public/TentangKamiPage';
-import Agenda from '../pages/public/AgendaPage';
-import FAQPage from '../pages/public/FAQPage';
-import TipsPage from '../pages/public/TipsPage';
-import NotFoundPage from '../pages/public/NotFoundPage';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
@@ -41,33 +37,20 @@ export default function AppRoutes() {
   return (
     <Router>
       <Routes>
-        {/* ----------------- RUTE PUBLIK (MAHASISWA / ALUMNI) ----------------- */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/lowongan" element={<LowonganPage />} />
           <Route path="/lowongan/:id" element={<JobDetailPage />} />
           <Route path="/pemetaan" element={<PemetaanPage />} />
           <Route path="/tentang" element={<TentangKamiPage />} />
-          <Route path="/agenda" element={<Agenda />} />
-          <Route path="/faq" element={<FAQPage />} /> 
-          <Route path="/tips" element={<TipsPage />} />
         </Route>
 
-        {/* ----------------- RUTE ADMIN ----------------- */}
         <Route path="/admin/login" element={<LoginPage />} />
-
-        {/* Redirect otomatis jika akses /admin saja */}
-        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-
-        {/* Rute Admin Terproteksi */}
         <Route element={<ProtectedAdminRoute />}>
-          <Route path="/admin/dashboard" element={<DashboardPage />} />
+          <Route path="/admin" element={<DashboardPage />} />
           <Route path="/admin/lowongan" element={<KelolaLowongan />} />
-          <Route path="/admin/pemetaan" element={<PemetaanMagang />} />
+          <Route path="/admin/magang" element={<PemetaanMagang />} />
         </Route>
-
-        {/* Fallback jika URL tidak ditemukan (Menampilkan Halaman 404 Kustom) */}
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Router>
   );
