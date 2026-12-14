@@ -22,13 +22,11 @@ const Sidebar = ({ isOpen, onClose }) => {
     navigate('/admin/login', { replace: true });
   };
 
-  // Kunci scroll body saat drawer terbuka di mobile/tablet
   useEffect(() => {
     document.body.style.overflow = isOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [isOpen]);
 
-  // Tutup drawer dengan tombol Escape
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose?.();
     window.addEventListener('keydown', onKey);
@@ -44,7 +42,6 @@ const Sidebar = ({ isOpen, onClose }) => {
 
   return (
     <>
-      {/* Overlay gelap (hanya mobile & tablet) */}
       <div
         onClick={onClose}
         aria-hidden="true"
@@ -67,9 +64,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           min-[1025px]:z-30
         `}
       >
-        {/* ===== Menu ===== */}
         <div className="flex-1 overflow-y-auto pr-1 space-y-6">
-          {/* Header drawer (mobile/tablet saja) */}
           <div className="flex items-center justify-between pb-2 border-b border-slate-100 min-[1025px]:hidden">
             <span className="font-extrabold text-xs text-slate-900">MENU NAVIGASI</span>
             <button
@@ -96,7 +91,6 @@ const Sidebar = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        {/* ===== Footer sidebar ===== */}
         <div className="space-y-2 pt-3 mt-3 border-t border-slate-100 bg-white">
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/60">
             <p className="text-[11px] font-bold text-slate-700 truncate">Server CDC Core</p>
