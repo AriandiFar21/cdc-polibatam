@@ -1,14 +1,41 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Bell, Menu } from 'lucide-react';
 
+// Fungsi aman untuk membaca payload JWT di sisi client (hanya untuk tampilan)
+const getUsernameFromToken = () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) return 'Administrator CDC';
+
+    const parts = token.split('.');
+    if (parts.length !== 3) return 'Administrator CDC';
+
+    // Konversi Base64Url (format JWT) ke Base64 standar lalu decode JSON
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+
+    const decoded = JSON.parse(jsonPayload);
+    return decoded.username || 'Administrator CDC';
+  } catch {
+    return 'Administrator CDC';
+  }
+};
+
 const Header = ({ onMenuClick }) => {
+  const username = useMemo(() => getUsernameFromToken(), []);
+  const avatarInitial = username.charAt(0).toUpperCase();
+
   return (
     <header className="bg-white border-b border-slate-200 px-4 md:px-6 py-3 flex items-center justify-between sticky top-0 z-45 shadow-sm gap-2 md:gap-4">
       
       {/* Bagian Kiri: Logo & Title */}
       <div className="flex items-center space-x-2 md:space-x-3 shrink-0">
-        {/* PERBAIKAN: Menggunakan min-[1025px]:hidden agar hamburger muncul di HP & Tablet < 1025px (mencakup 900-1000px) */}
         <button 
           type="button"
           onClick={onMenuClick}
@@ -44,7 +71,7 @@ const Header = ({ onMenuClick }) => {
         </div>
       </div>
 
-      {/* Bagian Kanan: Info & Profil */}
+      {/* Bagian Kanan: Info & Profil Pengguna Login */}
       <div className="flex items-center space-x-2 md:space-x-4 shrink-0">
         <span className="bg-blue-50 text-blue-700 text-[10px] md:text-xs font-semibold px-2 md:px-3 py-1 rounded-full hidden lg:inline-block">
           📅 Semester Ganjil 2025/2026
@@ -56,12 +83,15 @@ const Header = ({ onMenuClick }) => {
         </button>
 
         <div className="flex items-center space-x-2 md:space-x-3 pl-2 md:pl-3 border-l border-slate-200">
-          <div className="text-right hidden lg:block">
-            <p className="text-xs font-bold text-slate-900">Administrator CDC</p>
-            <p className="text-[10px] text-slate-500">Superadmin BAAK</p>
+          <div className="text-right hidden sm:block">
+            <p className="text-xs font-bold text-slate-900">Halo, {username}</p>
+            <p className="text-[10px] text-emerald-600 font-medium">Admin CDC • Aktif</p>
           </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-[#1b439c] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-            A
+          <div
+            title={`Login sebagai ${username}`}
+            className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-[#1b439c] text-white flex items-center justify-center font-bold text-xs shadow-sm"
+          >
+            {avatarInitial}
           </div>
         </div>
       </div>

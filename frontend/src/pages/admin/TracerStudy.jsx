@@ -646,7 +646,7 @@ export default function TracerStudy() {
                 onClick={() => setIsDetailOpen(false)}
                 className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors cursor-pointer"
               >
-                Tutups
+                Tutup
               </button>
             </div>
           </div>
