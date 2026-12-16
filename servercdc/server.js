@@ -4,90 +4,66 @@ const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 const db = require('./config/db');
-const verifyToken = require('./middleware/verifyToken');
 const lowonganRoutes = require('./routes/lowonganRoutes');
-const magangRoutes = require('./routes/magangRoutes');
-const artikelRoutes = require('./routes/artikelRoutes');
-const faqRoutes = require('./routes/faqRoutes');
+const agendaRoutes = require('./routes/agendaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5050;
-const JWT_SECRET = process.env.JWT_SECRET || 'cdc_polibatam_jwt_secret_2026';
 
 app.use(cors({
     origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
 }));
 app.use(express.json());
 
-// Endpoint Login Admin (Menerbitkan Token JWT)
-app.post('/login', async (req, res) => {
-    const { username, password } = req.body;
+// Routing API
+app.use('/api/lowongan', lowonganRoutes);
+app.use('/api/agenda', agendaRoutes);
 
-    if (!username || !password) {
-        return res.status(400).json({
-            success: false,
-            message: 'Username dan password wajib diisi.'
-        });
-    }
+app.post('/login', async (req, res) => {
+    const { username, password, rememberMe } = req.body;
 
     try {
-        const [results] = await db.query(
-            'SELECT * FROM users WHERE username = ? AND password = ?',
-            [username, password]
+        const [rows] = await db.query(
+            'SELECT * FROM users WHERE username = ? LIMIT 1',
+            [username]
         );
 
-        if (results.length > 0) {
-            const user = results[0];
-            const token = jwt.sign(
-                { id: user.id, username: user.username },
-                JWT_SECRET,
-                { expiresIn: '1h' }
-            );
-            return res.status(200).json({ success: true, token });
-        } else {
-            return res.status(401).json({
-                success: false,
-                message: 'Username atau password salah.'
-            });
+        if (rows.length === 0) {
+            return res.status(401).json({ message: 'Username tidak ditemukan.' });
         }
+
+        const user = rows[0];
+
+        if (String(password) !== String(user.password)) {
+            return res.status(401).json({ message: 'Password salah.' });
+        }
+
+        const token = jwt.sign(
+            { id: user.id, username: user.username },
+            process.env.JWT_SECRET || 'cdc_polibatam_jwt_secret_2026',
+            { expiresIn: rememberMe ? '7d' : '1d' }
+        );
+
+        return res.json({ message: 'Login berhasil', token });
     } catch (err) {
-        return res.status(500).json({
-            success: false,
-            message: 'Terjadi kesalahan pada server.',
-            error: err.message
-        });
+        console.error('Login error:', err);
+        return res.status(500).json({ message: 'Terjadi kesalahan pada server.' });
     }
 });
 
-// Middleware proteksi: GET tetap terbuka untuk portal publik,
-// sedangkan POST, PUT, PATCH, DELETE wajib menyertakan Bearer Token
-const protectWriteOperations = (req, res, next) => {
-    if (req.method === 'GET') {
-        return next();
-    }
-    return verifyToken(req, res, next);
-};
-
-// Routes Data
-app.use('/lowongan', protectWriteOperations, lowonganRoutes);
-app.use('/magang', protectWriteOperations, magangRoutes);
-app.use('/artikel', protectWriteOperations, artikelRoutes);
-app.use('/faq', protectWriteOperations, faqRoutes);
-
 app.get('/', (req, res) => {
-    res.send('Backend Portal CDC Polibatam (MySQL + JWT) Berjalan!');
+    res.send('API Backend Portal CDC Polibatam (MySQL) Berjalan!');
 });
 
 db.getConnection()
     .then((connection) => {
-        console.log('Berhasil terhubung ke MySQL XAMPP (db_cdc_polibatam)');
+        console.log('Berhasil terhubung ke MySQL XAMPP (cdc_polibatam)');
         connection.release();
         app.listen(PORT, () => {
             console.log(`Server berjalan di http://localhost:${PORT}`);
         });
     })
     .catch((err) => {
-        console.error('Koneksi MySQL gagal. Pastikan XAMPP MySQL sudah aktif:', err.message);
+        console.error('Koneksi MySQL gagal:', err.message);
     });
