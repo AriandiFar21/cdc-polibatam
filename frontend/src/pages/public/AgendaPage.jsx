@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { API_BASE_URL } from '../../config/api';
 import { Calendar, MapPin, Search, ArrowUpRight, Sparkles, X, ChevronDown } from 'lucide-react';
-
-const API_BASE_URL = 'http://localhost:5050';
 
 const fadeInUp = {
     hidden: { opacity: 0, y: 24 },

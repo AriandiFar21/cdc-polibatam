@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Header from '../../Admin/Header';
 import Sidebar from '../../Admin/Sidebar';
+import { API_BASE_URL } from '../../config/api';
 import {
   Briefcase, CheckCircle2, AlertCircle, Search, Plus, ExternalLink,
   ChevronLeft, ChevronRight, Eye, Pencil, Trash2, X, Copy, RefreshCw, Check
 } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:5050';
 const TIPE_LIST = ['Full-Time', 'Magang Kerja Sama', 'Magang Mandiri', 'Contract'];
 const KATEGORI_LIST = ['IT & Software', 'Engineering', 'Administration', 'Creative', 'Manufacturing'];
 const INPUT_CLS = 'w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500';
@@ -40,14 +40,6 @@ export default function KelolaLowongan() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const getAuthHeaders = (includeJson = true) => {
-    const token = localStorage.getItem('token');
-    return {
-      ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   const fetchLowongan = async () => {
     setIsLoading(true);
     setFetchError('');
@@ -55,9 +47,9 @@ export default function KelolaLowongan() {
       const res = await fetch(`${API_BASE_URL}/lowongan`);
       if (!res.ok) throw new Error('Gagal memuat data dari server.');
       const data = await res.json();
-      setLowonganData(Array.isArray(data) ? data : data.data || []);
+      setLowonganData(Array.isArray(data) ? data : (data.data ?? []));
     } catch (err) {
-      setFetchError('Gagal terhubung ke backend (port 5050). Pastikan Express & MySQL XAMPP berjalan.');
+      setFetchError('Gagal terhubung ke backend (port 5050). Pastikan Express & MySQL berjalan.');
     } finally {
       setIsLoading(false);
     }
@@ -69,9 +61,9 @@ export default function KelolaLowongan() {
   const filteredData = useMemo(() => {
     const q = search.toLowerCase();
     return lowonganData.filter((d) =>
-      ((d.posisi || '').toLowerCase().includes(q) ||
-        (d.perusahaan || '').toLowerCase().includes(q) ||
-        (d.lokasi || '').toLowerCase().includes(q)) &&
+      ((d.posisi || d.judul_lowongan || '').toLowerCase().includes(q) ||
+        (d.perusahaan || d.nama_perusahaan || '').toLowerCase().includes(q) ||
+        (d.lokasi || d.kawasan_industri || '').toLowerCase().includes(q)) &&
       (filters.status === 'Semua' || d.status === filters.status) &&
       (filters.tipe === 'Semua' || d.tipe === filters.tipe) &&
       (filters.kategori === 'Semua' || d.kategori === filters.kategori)
@@ -94,15 +86,22 @@ export default function KelolaLowongan() {
       setFormData(EMPTY_FORM);
       setModal({ type: 'form', isEdit: false, item: null });
     } else {
+      const itemId = item.id ?? item.id_lowongan ?? null;
+      const itemPosisi = item.posisi ?? item.judul_lowongan ?? '';
+      const itemPerusahaan = item.perusahaan ?? item.nama_perusahaan ?? '';
+      const itemLokasi = item.lokasi ?? item.kawasan_industri ?? '';
+
       setFormData({
-        ...EMPTY_FORM, ...item,
-        id: isDuplicate ? null : item.id,
-        posisi: isDuplicate ? `${item.posisi} (Batch Baru)` : item.posisi,
-        lokasi: item.lokasi || '',
+        ...EMPTY_FORM,
+        ...item,
+        id: isDuplicate ? null : itemId,
+        posisi: isDuplicate ? `${itemPosisi} (Batch Baru)` : itemPosisi,
+        perusahaan: itemPerusahaan,
+        lokasi: itemLokasi,
         kuota: item.kuota || '',
-        status: isDuplicate ? 'Aktif' : item.status
+        status: isDuplicate ? 'Aktif' : (item.status || 'Aktif'),
       });
-      setModal({ type: 'form', isEdit: !isDuplicate, item });
+      setModal({ type: 'form', isEdit: !isDuplicate, item: { ...item, id: itemId } });
       if (isDuplicate) notify('Data disalin ke formulir baru.');
     }
   };
@@ -123,14 +122,9 @@ export default function KelolaLowongan() {
       const url = modal.isEdit ? `${API_BASE_URL}/lowongan/${formData.id}` : `${API_BASE_URL}/lowongan`;
       const res = await fetch(url, {
         method: modal.isEdit ? 'PUT' : 'POST',
-        headers: getAuthHeaders(true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (res.status === 401) {
-        localStorage.removeItem('token');
-        window.location.href = '/admin/login';
-        return;
-      }
       if (!res.ok) throw new Error('Gagal menyimpan data lowongan.');
       await fetchLowongan();
       setModal({ type: null, isEdit: false, item: null });
@@ -143,20 +137,18 @@ export default function KelolaLowongan() {
   };
 
   const handleToggleStatus = async (item) => {
+    const itemId = item.id ?? item.id_lowongan;
     const newStatus = item.status === 'Aktif' ? 'Tutup' : 'Aktif';
     try {
-      const res = await fetch(`${API_BASE_URL}/lowongan/${item.id}`, {
+      const res = await fetch(`${API_BASE_URL}/lowongan/${itemId}`, {
         method: 'PUT',
-        headers: getAuthHeaders(true),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...item, status: newStatus }),
       });
-      if (res.status === 401) {
-        localStorage.removeItem('token');
-        window.location.href = '/admin/login';
-        return;
-      }
       if (!res.ok) throw new Error();
-      setLowonganData((prev) => prev.map((r) => (r.id === item.id ? { ...r, status: newStatus } : r)));
+      setLowonganData((prev) =>
+        prev.map((r) => ((r.id ?? r.id_lowongan) === itemId ? { ...r, status: newStatus } : r))
+      );
       notify(`Status diubah menjadi ${newStatus}.`);
     } catch {
       notify('Gagal mengubah status.', 'error');
@@ -165,19 +157,12 @@ export default function KelolaLowongan() {
 
   const handleDelete = async () => {
     if (!modal.item) return;
+    const itemId = modal.item.id ?? modal.item.id_lowongan;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/lowongan/${modal.item.id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(false),
-      });
-      if (res.status === 401) {
-        localStorage.removeItem('token');
-        window.location.href = '/admin/login';
-        return;
-      }
+      const res = await fetch(`${API_BASE_URL}/lowongan/${itemId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error();
-      setLowonganData((prev) => prev.filter((r) => r.id !== modal.item.id));
+      setLowonganData((prev) => prev.filter((r) => (r.id ?? r.id_lowongan) !== itemId));
       setModal({ type: null, isEdit: false, item: null });
       notify('Lowongan berhasil dihapus.');
     } catch {
@@ -233,10 +218,10 @@ export default function KelolaLowongan() {
               <h1 className="text-2xl font-black text-slate-900 mt-1">Kelola Lowongan Kerja &amp; Magang</h1>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={fetchLowongan} className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold px-3 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer">
+              <button type="button" onClick={fetchLowongan} className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold px-3 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer">
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /><span>Refresh</span>
               </button>
-              <button onClick={() => openFormModal()} className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
+              <button type="button" onClick={() => openFormModal()} className="bg-[#1b439c] hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
                 <Plus className="w-4 h-4" /><span>Tambah Lowongan</span>
               </button>
             </div>
@@ -272,7 +257,7 @@ export default function KelolaLowongan() {
           {fetchError && (
             <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-2xl flex items-center justify-between text-xs font-semibold">
               <span>{fetchError}</span>
-              <button onClick={fetchLowongan} className="px-3 py-1.5 bg-red-600 text-white rounded-lg font-bold">Coba Lagi</button>
+              <button type="button" onClick={fetchLowongan} className="px-3 py-1.5 bg-red-600 text-white rounded-lg font-bold">Coba Lagi</button>
             </div>
           )}
 
@@ -294,49 +279,62 @@ export default function KelolaLowongan() {
                   {isLoading ? (
                     <tr><td colSpan="6" className="p-8 text-center text-slate-400">Memuat data dari MySQL...</td></tr>
                   ) : paginatedData.length > 0 ? (
-                    paginatedData.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80">
-                        <td className="p-4 flex items-center gap-3">
-                          {renderLogo(item.logo, item.perusahaan)}
-                          <div>
-                            <p className="font-bold text-slate-900 text-sm">{item.posisi}</p>
-                            <p className="text-slate-500">{item.perusahaan}</p>
-                          </div>
-                        </td>
-                        <td className="p-4">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${item.tipe === 'Full-Time' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                            {item.tipe}
-                          </span>
-                          <p className="text-[11px] text-slate-500 mt-1">{item.kategori}</p>
-                        </td>
-                        <td className="p-4">
-                          <p className="font-semibold text-slate-700">{item.lokasi || 'Tidak dicantumkan'}</p>
-                          <p className="text-[11px] text-slate-400">Batas: {item.batas}</p>
-                        </td>
-                        <td className="p-4">
-                          <a href={item.linkEksternal} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline flex items-center gap-1 font-semibold">
-                            <span className="truncate max-w-[130px]">{item.linkEksternal?.replace(/^https?:\/\//, '')}</span>
-                            <ExternalLink className="w-3 h-3 flex-shrink-0" />
-                          </a>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            onClick={() => handleToggleStatus(item)} title="Klik untuk ubah status"
-                            className={`px-3 py-1 rounded-full font-bold border cursor-pointer ${item.status === 'Aktif' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
-                          >
-                            {item.status}
-                          </button>
-                        </td>
-                        <td className="p-4 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            <button onClick={() => setModal({ type: 'detail', item })} title="Detail" className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"><Eye className="w-4 h-4" /></button>
-                            <button onClick={() => openFormModal(item)} title="Edit" className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 cursor-pointer"><Pencil className="w-4 h-4" /></button>
-                            <button onClick={() => openFormModal(item, true)} title="Duplikat" className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"><Copy className="w-4 h-4" /></button>
-                            <button onClick={() => setModal({ type: 'delete', item })} title="Hapus" className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                    paginatedData.map((item, idx) => {
+                      const rowId = item.id ?? item.id_lowongan ?? idx;
+                      const posisi = item.posisi ?? item.judul_lowongan ?? '-';
+                      const perusahaan = item.perusahaan ?? item.nama_perusahaan ?? '-';
+                      const lokasi = item.lokasi ?? item.kawasan_industri;
+                      const link = item.linkEksternal ?? item.link_eksternal ?? '';
+
+                      return (
+                        <tr key={rowId} className="hover:bg-slate-50/80">
+                          <td className="p-4 flex items-center gap-3">
+                            {renderLogo(item.logo, perusahaan)}
+                            <div>
+                              <p className="font-bold text-slate-900 text-sm">{posisi}</p>
+                              <p className="text-slate-500">{perusahaan}</p>
+                            </div>
+                          </td>
+                          <td className="p-4">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${item.tipe === 'Full-Time' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                              {item.tipe || '-'}
+                            </span>
+                            <p className="text-[11px] text-slate-500 mt-1">{item.kategori || '-'}</p>
+                          </td>
+                          <td className="p-4">
+                            <p className="font-semibold text-slate-700">{lokasi || 'Tidak dicantumkan'}</p>
+                            <p className="text-[11px] text-slate-400">Batas: {item.batas || '-'}</p>
+                          </td>
+                          <td className="p-4">
+                            {link ? (
+                              <a href={link} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline flex items-center gap-1 font-semibold">
+                                <span className="truncate max-w-[130px]">{link.replace(/^https?:\/\//, '')}</span>
+                                <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">-</span>
+                            )}
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(item)} title="Klik untuk ubah status"
+                              className={`px-3 py-1 rounded-full font-bold border cursor-pointer ${item.status === 'Aktif' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
+                            >
+                              {item.status || 'Tutup'}
+                            </button>
+                          </td>
+                          <td className="p-4 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button type="button" onClick={() => setModal({ type: 'detail', item })} title="Detail" className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"><Eye className="w-4 h-4" /></button>
+                              <button type="button" onClick={() => openFormModal(item)} title="Edit" className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 cursor-pointer"><Pencil className="w-4 h-4" /></button>
+                              <button type="button" onClick={() => openFormModal(item, true)} title="Duplikat" className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"><Copy className="w-4 h-4" /></button>
+                              <button type="button" onClick={() => setModal({ type: 'delete', item })} title="Hapus" className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr><td colSpan="6" className="p-8 text-center text-slate-400">Tidak ada data lowongan ditemukan.</td></tr>
                   )}
@@ -351,9 +349,9 @@ export default function KelolaLowongan() {
                 <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="bg-slate-100 rounded-lg px-2 py-1 font-bold text-slate-800">
                   {[5, 10, 25].map((n) => <option key={n} value={n}>{n} / hal</option>)}
                 </select>
-                <button disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
+                <button type="button" disabled={page === 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronLeft className="w-4 h-4" /></button>
                 <span className="font-semibold text-slate-700">{page} / {totalPages}</span>
-                <button disabled={page === totalPages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
+                <button type="button" disabled={page === totalPages} onClick={() => setPage((p) => p + 1)} className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40"><ChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
           </div>
@@ -366,7 +364,7 @@ export default function KelolaLowongan() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <h3 className="text-lg font-black text-slate-900">{modal.isEdit ? 'Edit Lowongan' : 'Tambah Lowongan Baru'}</h3>
-              <button onClick={() => setModal({ type: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setModal({ type: null, isEdit: false, item: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleFormSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -431,7 +429,7 @@ export default function KelolaLowongan() {
                 </div>
               </div>
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <button type="button" onClick={() => setModal({ type: null })} className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
+                <button type="button" onClick={() => setModal({ type: null, isEdit: false, item: null })} className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Batal</button>
                 <button type="submit" disabled={isSubmitting} className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl cursor-pointer">
                   {isSubmitting ? 'Menyimpan...' : modal.isEdit ? 'Simpan Perubahan' : 'Tambah Lowongan'}
                 </button>
@@ -447,41 +445,43 @@ export default function KelolaLowongan() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <div className="flex items-center gap-3">
-                {renderLogo(modal.item.logo, modal.item.perusahaan)}
+                {renderLogo(modal.item.logo, modal.item.perusahaan ?? modal.item.nama_perusahaan)}
                 <div>
-                  <h3 className="text-base font-black text-slate-900">{modal.item.posisi}</h3>
-                  <p className="text-xs font-semibold text-slate-500">{modal.item.perusahaan}</p>
+                  <h3 className="text-base font-black text-slate-900">{modal.item.posisi ?? modal.item.judul_lowongan}</h3>
+                  <p className="text-xs font-semibold text-slate-500">{modal.item.perusahaan ?? modal.item.nama_perusahaan}</p>
                 </div>
               </div>
-              <button onClick={() => setModal({ type: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setModal({ type: null, isEdit: false, item: null })} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 overflow-y-auto space-y-4 text-xs text-slate-700">
               <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
-                <span className="font-bold">{modal.item.tipe} • {modal.item.kategori}</span>
-                <span className={`px-2.5 py-0.5 rounded-full font-bold ${modal.item.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>{modal.item.status}</span>
+                <span className="font-bold">{modal.item.tipe || '-'} • {modal.item.kategori || '-'}</span>
+                <span className={`px-2.5 py-0.5 rounded-full font-bold ${modal.item.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>{modal.item.status || 'Tutup'}</span>
               </div>
               <div>
                 <p className="font-bold text-slate-900 mb-1">Deskripsi Pekerjaan</p>
-                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.deskripsi}</p>
+                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.deskripsi || '-'}</p>
               </div>
               <div>
                 <p className="font-bold text-slate-900 mb-1">Kualifikasi</p>
-                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.kualifikasi}</p>
+                <p className="bg-slate-50 p-3 rounded-xl whitespace-pre-line">{modal.item.kualifikasi || '-'}</p>
               </div>
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                <div><span className="text-slate-400 block">Lokasi</span><b>{modal.item.lokasi || '-'}</b></div>
+                <div><span className="text-slate-400 block">Lokasi</span><b>{modal.item.lokasi ?? modal.item.kawasan_industri ?? '-'}</b></div>
                 <div><span className="text-slate-400 block">Periode</span><b>{modal.item.periode || '-'}</b></div>
                 <div><span className="text-slate-400 block">Kuota</span><b>{modal.item.kuota || '-'}</b></div>
-                <div><span className="text-slate-400 block">Batas Daftar</span><b>{modal.item.batas}</b></div>
+                <div><span className="text-slate-400 block">Batas Daftar</span><b>{modal.item.batas || '-'}</b></div>
               </div>
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-slate-400 block">Link Eksternal / Poster</span>
-                <a href={modal.item.linkEksternal} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline break-all">{modal.item.linkEksternal}</a>
+                <a href={modal.item.linkEksternal ?? modal.item.link_eksternal} target="_blank" rel="noreferrer" className="text-blue-600 font-bold hover:underline break-all">
+                  {modal.item.linkEksternal ?? modal.item.link_eksternal ?? '-'}
+                </a>
               </div>
             </div>
             <div className="p-4 border-t border-slate-100 flex justify-end gap-2">
-              <button onClick={() => openFormModal(modal.item)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Edit</button>
-              <button onClick={() => setModal({ type: null })} className="px-5 py-2 bg-[#1b439c] text-white font-bold rounded-xl">Tutup</button>
+              <button type="button" onClick={() => openFormModal(modal.item)} className="px-4 py-2 border border-slate-200 rounded-xl font-bold">Edit</button>
+              <button type="button" onClick={() => setModal({ type: null, isEdit: false, item: null })} className="px-5 py-2 bg-[#1b439c] text-white font-bold rounded-xl">Tutup</button>
             </div>
           </div>
         </div>
@@ -493,10 +493,12 @@ export default function KelolaLowongan() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-6 text-center">
             <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-3"><AlertCircle className="w-6 h-6" /></div>
             <h3 className="text-base font-black text-slate-900">Hapus Lowongan ini?</h3>
-            <p className="text-xs text-slate-500 mt-1 mb-6">Yakin menghapus <b>{modal.item.posisi}</b> di <b>{modal.item.perusahaan}</b> secara permanen?</p>
+            <p className="text-xs text-slate-500 mt-1 mb-6">
+              Yakin menghapus <b>{modal.item.posisi ?? modal.item.judul_lowongan}</b> di <b>{modal.item.perusahaan ?? modal.item.nama_perusahaan}</b> secara permanen?
+            </p>
             <div className="flex gap-3">
-              <button onClick={() => setModal({ type: null })} className="px-4 py-2.5 rounded-xl font-bold text-xs bg-slate-100 w-full">Batal</button>
-              <button onClick={handleDelete} disabled={isSubmitting} className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 w-full cursor-pointer">
+              <button type="button" onClick={() => setModal({ type: null, isEdit: false, item: null })} className="px-4 py-2.5 rounded-xl font-bold text-xs bg-slate-100 w-full">Batal</button>
+              <button type="button" onClick={handleDelete} disabled={isSubmitting} className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 w-full cursor-pointer">
                 {isSubmitting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
             </div>
