@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { API_BASE_URL } from '../../config/api';
 import {
     Search,
     X,
@@ -12,9 +13,8 @@ import {
     BookOpen,
     SlidersHorizontal,
     Eye,
+    AlertCircle,
 } from 'lucide-react';
-
-const API_URL = 'http://localhost:5050/artikel';
 
 const fadeInUp = {
     hidden: { opacity: 0, y: 24 },
@@ -39,27 +39,50 @@ const KATEGORI_TIPS = [
 export default function TipsPage() {
     const [tipsData, setTipsData] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isError, setIsError] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState('Semua');
     const [searchTerm, setSearchTerm] = useState('');
     const [sortBy, setSortBy] = useState('terbaru'); // 'terbaru' | 'populer'
     const [activeArtikel, setActiveArtikel] = useState(null);
 
-    useEffect(() => {
-        const fetchTipsPublished = async () => {
-            try {
-                setIsLoading(true);
-                const response = await fetch(`${API_URL}?status=Published`);
-                if (!response.ok) throw new Error('Gagal memuat artikel tips karier');
-                const data = await response.json();
-                setTipsData(Array.isArray(data) ? data : (data.data ?? []));
-            } catch (error) {
-                console.error('Error fetchTipsPublished:', error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
+    const rootServerUrl = API_BASE_URL.replace(/\/api\/?$/, '');
 
-        fetchTipsPublished();
+    const fetchTips = async () => {
+        try {
+            setIsLoading(true);
+            setIsError(false);
+
+            // Utama: http://localhost:5050/api/artikel (tanpa ?status agar tidak error jika kolom status tidak ada)
+            let response = await fetch(`${API_BASE_URL}/artikel`);
+
+            // Fallback otomatis jika route di server.js dipasang tanpa /api (http://localhost:5050/artikel)
+            if (response.status === 404) {
+                response = await fetch(`${rootServerUrl}/artikel`);
+            }
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: Gagal memuat artikel tips karier`);
+            }
+
+            const data = await response.json();
+            const rawList = Array.isArray(data) ? data : (data.data ?? []);
+
+            // Filter status hanya jika kolom status memang ada di database
+            const publishedOnly = rawList.filter(
+                (item) => !item.status || String(item.status).toLowerCase() === 'published'
+            );
+
+            setTipsData(publishedOnly);
+        } catch (error) {
+            console.error('Error fetchTips:', error);
+            setIsError(true);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchTips();
     }, []);
 
     const formatTanggalIndo = (dateStr) => {
@@ -88,11 +111,21 @@ export default function TipsPage() {
 
     const handleOpenArtikel = async (item) => {
         setActiveArtikel(item);
+        const articleId = item.id_artikel ?? item.id;
+        if (!articleId) return;
+
         try {
-            await fetch(`${API_URL}/${item.id_artikel}/pembaca`, { method: 'PATCH' });
+            let res = await fetch(`${API_BASE_URL}/artikel/${articleId}/pembaca`, {
+                method: 'PATCH',
+            });
+            if (res.status === 404) {
+                await fetch(`${rootServerUrl}/artikel/${articleId}/pembaca`, {
+                    method: 'PATCH',
+                });
+            }
             setTipsData((prev) =>
                 prev.map((art) =>
-                    art.id_artikel === item.id_artikel
+                    (art.id_artikel ?? art.id) === articleId
                         ? { ...art, pembaca: Number(art.pembaca || 0) + 1 }
                         : art
                 )
@@ -115,7 +148,8 @@ export default function TipsPage() {
     const filteredTips = tipsData
         .filter((item) => {
             const matchesCategory =
-                selectedCategory === 'Semua' || item.kategori === selectedCategory;
+                selectedCategory === 'Semua' ||
+                (item.kategori || '').toLowerCase() === selectedCategory.toLowerCase();
             const keyword = searchTerm.trim().toLowerCase();
             const matchesSearch =
                 !keyword ||
@@ -129,7 +163,7 @@ export default function TipsPage() {
             if (sortBy === 'populer') {
                 return Number(b.pembaca || 0) - Number(a.pembaca || 0);
             }
-            return 0;
+            return Number(b.id_artikel ?? b.id ?? 0) - Number(a.id_artikel ?? a.id ?? 0);
         });
 
     return (
@@ -227,7 +261,7 @@ export default function TipsPage() {
 
                         {/* Status Jumlah Artikel & Tombol Reset Cepat */}
                         <div className="flex items-center justify-between lg:justify-end gap-4 text-xs shrink-0">
-                            {!isLoading && (
+                            {!isLoading && !isError && (
                                 <span className="text-gray-500 font-medium">
                                     Menampilkan{' '}
                                     <strong className="text-blue-950 font-extrabold">
@@ -268,6 +302,25 @@ export default function TipsPage() {
                             </div>
                         ))}
                     </div>
+                ) : isError ? (
+                    <div className="text-center py-20 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm px-6">
+                        <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <AlertCircle className="w-8 h-8" />
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">
+                            Gagal memuat artikel dari server
+                        </h3>
+                        <p className="text-gray-500 text-sm mb-6">
+                            Pastikan server Express (`servercdc` di port 5050) aktif dan route `/api/artikel` sudah terdaftar.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={fetchTips}
+                            className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl transition-colors text-sm shadow-md cursor-pointer"
+                        >
+                            Muat Ulang
+                        </button>
+                    </div>
                 ) : filteredTips.length > 0 ? (
                     <motion.div
                         initial="hidden"
@@ -277,7 +330,7 @@ export default function TipsPage() {
                     >
                         {filteredTips.map((item) => (
                             <motion.div
-                                key={item.id_artikel}
+                                key={item.id_artikel ?? item.id}
                                 variants={fadeInUp}
                                 className="bg-white rounded-3xl p-7 border border-gray-200 shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between group"
                             >
@@ -381,7 +434,7 @@ export default function TipsPage() {
                                     {typeof activeArtikel.pembaca !== 'undefined' && (
                                         <span className="inline-flex items-center gap-1 text-xs text-gray-400 font-medium">
                                             <Eye className="w-3.5 h-3.5" />
-                                            <span>{Number(activeArtikel.pembaca || 0) + 1}x dibaca</span>
+                                            <span>{Number(activeArtikel.pembaca || 0)}x dibaca</span>
                                         </span>
                                     )}
                                 </div>

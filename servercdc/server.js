@@ -6,19 +6,21 @@ require('dotenv').config();
 const db = require('./config/db');
 const lowonganRoutes = require('./routes/lowonganRoutes');
 const agendaRoutes = require('./routes/agendaRoutes');
+const artikelRoutes = require('./routes/artikelRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5050;
 
 app.use(cors({
     origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
 }));
 app.use(express.json());
 
 // Routing API
 app.use('/api/lowongan', lowonganRoutes);
 app.use('/api/agenda', agendaRoutes);
+app.use('/api/artikel', artikelRoutes);
 
 app.post('/login', async (req, res) => {
     const { username, password, rememberMe } = req.body;
