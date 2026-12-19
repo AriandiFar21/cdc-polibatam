@@ -165,7 +165,7 @@ export default function LandingPage() {
                 </div>
             </section>
 
-            {/* 2. FAKTA DAN STATISTIK (Slide turun satu persatu saat di-scroll) */}
+{/* 2. FAKTA DAN STATISTIK (Slide turun satu persatu saat di-scroll) */}
             <section className="py-24 px-6 lg:px-24 bg-white relative">
                 <motion.div
                     initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={staggerContainer}
@@ -194,18 +194,30 @@ export default function LandingPage() {
 
                     <motion.div variants={staggerContainer} initial="hidden" whileInView="visible" viewport={{ once: true }} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
                         {[
-                            { title: "Unggul", desc: "Akreditasi Institusi", icon: <IconTrophy />, type: "dark" },
-                            { title: "50+", desc: "Mitra Kerjasama", icon: <IconHandshake />, type: "dark" },
-                            { title: "15 Negara", desc: "Sebaran Alumni", icon: <IconGlobe />, type: "dark" },
-                            { title: "100%", desc: "Lulusan Tersertifikasi", icon: <IconCheck />, type: "dark" },
+                            // Sumber: P4M / BAN-PT (SK 2023, berlaku hingga 25 April 2028)
+                            { title: "Baik Sekali", desc: "Akreditasi Institusi", icon: <IconTrophy />, type: "dark" },
+                            // Sumber: SIKERMA Polibatam (447 dalam negeri, 31 luar negeri)
+                            { title: "478", desc: "Mitra Kerjasama", icon: <IconHandshake />, type: "dark" },
+                            // TODO: Verifikasi total kumulatif lintas angkatan di dashboard internal tracer.polibatam.ac.id/statistik
+                            // Data publik Wisuda Nov 2026 mencatat 9 lulusan bekerja di 5 negara (Singapura hingga Amerika Serikat)
+                            { title: "5+ Negara", desc: "Sebaran Lulusan (2026)", icon: <IconGlobe />, type: "dark" },
+                            // TODO: Konfirmasi persentase lulusan tersertifikasi ke LSP Polibatam; alternatif fakta terverifikasi: lisensi BNSP-LSP-548-ID
+                            { title: "LSP BNSP", desc: "Sertifikasi Kompetensi Resmi", icon: <IconCheck />, type: "dark" },
 
-                            { title: "15", desc: "Program Studi", icon: <IconBook />, type: "light" },
-                            { title: "106", desc: "Dosen", icon: <IconUser />, type: "light" },
-                            { title: "40%", desc: "Bekerja Sebelum Lulus", icon: <IconBriefcase />, type: "light" },
+                            // Sumber: P4M Polibatam (9 Unggul, 6 Baik Sekali, 6 Baik, 6 Terakreditasi)
+                            { title: "27", desc: "Program Studi", icon: <IconBook />, type: "light" },
+                            // Sumber: Estimasi dari rasio Lecturer of PDDikti di SINTA Kemdiktisaintek (~305 dosen; 223 bersertifikat kompetensi per LAKIN 2025)
+                            { title: "305", desc: "Dosen (PDDikti/SINTA)", icon: <IconUser />, type: "light" },
+                            // Sumber: Tracer Study pada rilis Wisuda Nov 2026 (Batam Pos) — bekerja atau berwirausaha
+                            // TODO: Pisahkan angka khusus "Bekerja Sebelum Lulus" dari dashboard Tracer Study jika diperlukan
+                            { title: "50,4%", desc: "Bekerja / Berwirausaha", icon: <IconBriefcase />, type: "light" },
 
-                            { title: "3900+", desc: "Mahasiswa Aktif", icon: <IconUser />, type: "light" },
-                            { title: "< 2 Bulan", desc: "Masa Tunggu Lulusan", icon: <IconClock />, type: "light" },
-                            { title: "6700+", desc: "Alumni", icon: <IconUser />, type: "light" },
+                            // Sumber: LAKIN Polibatam 2025 (13.747 mahasiswa aktif tahun 2025)
+                            { title: "13.747", desc: "Mahasiswa Aktif", icon: <IconUser />, type: "light" },
+                            // TODO: Verifikasi rata-rata riil masa tunggu di Tracer Study; < 6 bulan adalah standar tolok ukur IKK 1.2.4 Renstra 2025–2029
+                            { title: "< 6 Bulan", desc: "Target Masa Tunggu (IKK)", icon: <IconClock />, type: "light" },
+                            // Sumber: Rilis resmi polibatam.ac.id (April 2026: ~12.000 alumni; November 2026 bertambah 2.505 wisudawan)
+                            { title: "12.000+", desc: "Alumni", icon: <IconUser />, type: "light" },
                         ].map((stat, idx) => (
                             <motion.div key={idx} variants={fadeInUp}>
                                 {stat.type === "dark" ? (

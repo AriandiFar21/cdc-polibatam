@@ -40,7 +40,7 @@ export default function AgendaPage() {
             const response = await fetch(`${API_BASE_URL}/agenda`);
             if (!response.ok) throw new Error('Gagal memuat agenda');
             const data = await response.json();
-            setAgendaList(data);
+            setAgendaList(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Error fetch agenda:', error);
             setIsError(true);
@@ -54,25 +54,10 @@ export default function AgendaPage() {
     }, []);
 
     const featuredAgenda = agendaList.find(
-        (item) => item.isFeatured === 1 || item.isFeatured === true
+        (item) => item.isFeatured === 1 || item.isFeatured === true || item.isFeatured === '1'
     );
 
-    const filteredAgenda = agendaList.filter((item) => {
-        const q = searchTerm.toLowerCase();
-        const matchSearch =
-            (item.judul || '').toLowerCase().includes(q) ||
-            (item.lokasi || '').toLowerCase().includes(q) ||
-            (item.ringkasan || '').toLowerCase().includes(q);
-        const matchCategory = selectedCategory === 'Semua' || item.kategori === selectedCategory;
-        const matchStatus = selectedStatus === 'Semua' || item.status === selectedStatus;
-        return matchSearch && matchCategory && matchStatus;
-    });
-
-    const getStatusStyle = (status) => {
-        if (status === 'Akan Datang') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        if (status === 'Berlangsung') return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-        return 'bg-gray-100 text-gray-600 border-gray-200';
-    };
+    const cleanSearch = searchTerm.trim().toLowerCase();
 
     const showFeaturedBanner =
         !isLoading &&
@@ -80,7 +65,35 @@ export default function AgendaPage() {
         featuredAgenda &&
         selectedCategory === 'Semua' &&
         selectedStatus === 'Semua' &&
-        !searchTerm;
+        !cleanSearch;
+
+    const filteredAgenda = agendaList.filter((item) => {
+        const matchSearch =
+            !cleanSearch ||
+            (item.judul || '').toLowerCase().includes(cleanSearch) ||
+            (item.lokasi || '').toLowerCase().includes(cleanSearch) ||
+            (item.ringkasan || '').toLowerCase().includes(cleanSearch) ||
+            (item.penyelenggara || '').toLowerCase().includes(cleanSearch) ||
+            (item.tags || '').toLowerCase().includes(cleanSearch);
+        const matchCategory = selectedCategory === 'Semua' || item.kategori === selectedCategory;
+        const matchStatus = selectedStatus === 'Semua' || item.status === selectedStatus;
+        return matchSearch && matchCategory && matchStatus;
+    });
+
+    const displayedAgenda = showFeaturedBanner
+        ? filteredAgenda.filter((item) => item.id !== featuredAgenda.id)
+        : filteredAgenda;
+
+    const getStatusStyle = (status) => {
+        if (status === 'Akan Datang') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        if (status === 'Berlangsung') return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+        return 'bg-gray-100 text-gray-600 border-gray-200';
+    };
+
+    const handleImageError = (e) => {
+        e.currentTarget.onerror = null;
+        e.currentTarget.src = FALLBACK_IMAGE;
+    };
 
     return (
         <div className="min-h-screen bg-gray-50 pt-32 pb-24 font-sans">
@@ -118,9 +131,7 @@ export default function AgendaPage() {
                             <img
                                 src={featuredAgenda.gambar || FALLBACK_IMAGE}
                                 alt={featuredAgenda.judul}
-                                onError={(e) => {
-                                    e.currentTarget.src = FALLBACK_IMAGE;
-                                }}
+                                onError={handleImageError}
                                 className="absolute inset-0 w-full h-full object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-blue-950 via-blue-950/40 to-transparent"></div>
@@ -153,6 +164,7 @@ export default function AgendaPage() {
                                     <span className="flex items-center gap-1.5">
                                         <Calendar className="w-4 h-4 text-yellow-400" />
                                         {featuredAgenda.tanggal}
+                                        {featuredAgenda.waktu ? ` • ${featuredAgenda.waktu}` : ''}
                                     </span>
                                     <span className="flex items-center gap-1.5">
                                         <MapPin className="w-4 h-4 text-yellow-400" />
@@ -181,7 +193,7 @@ export default function AgendaPage() {
                             <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                             <input
                                 type="text"
-                                placeholder="Cari judul kegiatan atau lokasi..."
+                                placeholder="Cari judul kegiatan, lokasi, penyelenggara, atau tags..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className="w-full pl-11 pr-10 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900 focus:border-transparent transition-all"
@@ -257,20 +269,22 @@ export default function AgendaPage() {
                         <h3 className="text-xl font-bold text-gray-900 mb-2">Gagal memuat data agenda</h3>
                         <p className="text-gray-500 text-sm mb-6">Pastikan server backend (port 5050) dan MySQL aktif.</p>
                         <button
+                            type="button"
                             onClick={fetchAgenda}
                             className="bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-2xl text-sm cursor-pointer"
                         >
                             Muat Ulang
                         </button>
                     </div>
-                ) : filteredAgenda.length > 0 ? (
+                ) : displayedAgenda.length > 0 ? (
                     <motion.div
+                        key={`${selectedCategory}-${selectedStatus}`}
                         initial="hidden"
                         animate="visible"
                         variants={staggerContainer}
                         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
                     >
-                        {filteredAgenda.map((item) => (
+                        {displayedAgenda.map((item) => (
                             <motion.div
                                 key={item.id}
                                 variants={fadeInUp}
@@ -281,9 +295,7 @@ export default function AgendaPage() {
                                         <img
                                             src={item.gambar || FALLBACK_IMAGE}
                                             alt={item.judul}
-                                            onError={(e) => {
-                                                e.currentTarget.src = FALLBACK_IMAGE;
-                                            }}
+                                            onError={handleImageError}
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                         />
                                         <span className={`absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-bold border shadow-sm ${getStatusStyle(item.status)}`}>
@@ -305,7 +317,10 @@ export default function AgendaPage() {
                                         <div className="space-y-1.5 text-xs text-gray-500 border-t border-gray-100 pt-4">
                                             <p className="flex items-center gap-2">
                                                 <Calendar className="w-3.5 h-3.5 text-blue-900 shrink-0" />
-                                                <span className="font-semibold text-gray-700">{item.tanggal}</span>
+                                                <span className="font-semibold text-gray-700">
+                                                    {item.tanggal}
+                                                    {item.waktu ? ` • ${item.waktu}` : ''}
+                                                </span>
                                             </p>
                                             <p className="flex items-center gap-2">
                                                 <MapPin className="w-3.5 h-3.5 text-blue-900 shrink-0" />
@@ -327,11 +342,12 @@ export default function AgendaPage() {
                             </motion.div>
                         ))}
                     </motion.div>
-                ) : (
+                ) : !showFeaturedBanner ? (
                     <div className="text-center py-16 bg-white rounded-3xl border border-gray-200 max-w-xl mx-auto shadow-sm">
                         <h3 className="text-lg font-bold text-gray-900 mb-2">Agenda tidak ditemukan</h3>
                         <p className="text-gray-500 text-xs mb-6">Coba ubah kata kunci pencarian atau filter kategori kegiatan.</p>
                         <button
+                            type="button"
                             onClick={() => {
                                 setSearchTerm('');
                                 setSelectedCategory('Semua');
@@ -342,7 +358,7 @@ export default function AgendaPage() {
                             Reset Filter
                         </button>
                     </div>
-                )}
+                ) : null}
             </div>
         </div>
     );

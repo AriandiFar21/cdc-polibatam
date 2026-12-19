@@ -13,8 +13,10 @@ import JobDetailPage from "../pages/public/JobDetailPage";
 import PemetaanPage from "../pages/public/PemetaanPage";
 import TentangKamiPage from "../pages/public/TentangKamiPage";
 import Agenda from "../pages/public/AgendaPage";
+import AgendaDetailPage from "../pages/public/AgendaDetail";
 import FAQPage from "../pages/public/FAQPage";
 import TipsPage from "../pages/public/TipsPage";
+import BeritaPage from "../pages/public/BeritaPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
@@ -26,6 +28,8 @@ import KelolaLowongan from "../pages/admin/KelolaLowongan";
 import PemetaanMagang from "../pages/admin/InformasiMagang";
 import TracerStudy from "../pages/admin/TracerStudy";
 import TipsArtikel from "../pages/admin/TipsArtikel";
+import BeritaTerbaru from "../pages/admin/BeritaTerbaru";
+import AgendaKarier from "../pages/admin/AgendaKarier";
 import Faq from "../pages/admin/Faq";
 
 const PublicLayout = () => {
@@ -55,21 +59,25 @@ export default function AppRoutes() {
           <Route path="/pemetaan" element={<PemetaanPage />} />
           <Route path="/tentang" element={<TentangKamiPage />} />
           <Route path="/agenda" element={<Agenda />} />
+          <Route path="/agenda/:id" element={<AgendaDetailPage />} />
           <Route path="/faq" element={<FAQPage />} />
           <Route path="/tips" element={<TipsPage />} />
+          <Route path="/berita" element={<BeritaPage />} />
         </Route>
 
         {/* ----------------- RUTE ADMIN ----------------- */}
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
 
-        {/* Keenam rute di bawah ini sudah cocok 100% dengan Sidebar.jsx */}
+        {/* Kedelapan rute di bawah ini sudah cocok 100% dengan Sidebar.jsx */}
         <Route element={<ProtectedAdminRoute />}>
           <Route path="/admin/dashboard" element={<DashboardPage />} />
           <Route path="/admin/lowongan" element={<KelolaLowongan />} />
           <Route path="/admin/pemetaan" element={<PemetaanMagang />} />
           <Route path="/admin/tracer-study" element={<TracerStudy />} />
           <Route path="/admin/tips-artikel" element={<TipsArtikel />} />
+          <Route path="/admin/berita-terbaru" element={<BeritaTerbaru />} />
+          <Route path="/admin/agenda" element={<AgendaKarier />} />
           <Route path="/admin/faq" element={<Faq />} />
         </Route>
 

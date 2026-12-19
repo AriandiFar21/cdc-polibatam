@@ -1,151 +1,69 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Header from '../../Admin/Header';
 import Sidebar from '../../Admin/Sidebar';
 import {
   GraduationCap, Briefcase, Clock, Award, Search, RefreshCw,
   ChevronLeft, ChevronRight, Eye, X, Building2, MapPin,
-  Phone, Mail, Globe, CheckCircle2
+  Phone, Mail, Globe, CheckCircle2, AlertCircle
 } from 'lucide-react';
 
-// Placeholder endpoint API eksternal untuk integrasi tahap berikutnya
-// const EXTERNAL_TRACER_API = 'https://api-tracerstudy-eksternal.ac.id/v1/alumni';
+const EXTERNAL_TRACER_API = 'https://dummyjson.com/c/eac8-132d-493b-995c';
 
-const INITIAL_MOCK_DATA = [
-  {
-    id: 'TR-001',
-    nim: '3312201015',
-    nama_lengkap: 'Rizky Pratama Putra',
-    program_studi: 'D3 Teknik Informatika',
-    tahun_lulus: '2025',
-    no_hp: '0812-7001-1122',
-    email: 'rizky.pratama@alumni.polibatam.ac.id',
-    status_alumni: 'Bekerja',
-    nama_perusahaan: 'PT Pegatron Technology Batam',
-    jabatan: 'Frontend Software Engineer',
-    lokasi_kerja: 'Batamindo Industrial Park, Batam',
-    masa_tunggu_bulan: 1,
-    kesesuaian_bidang: 'Sangat Sesuai',
-    rentang_gaji: 'Rp 6.000.000 - Rp 8.000.000',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '10 Des 2026, 09:30 WIB'
-  },
-  {
-    id: 'TR-002',
-    nim: '4312101042',
-    nama_lengkap: 'Nadia Putri Maharani',
-    program_studi: 'D4 Teknologi Rekayasa Perangkat Lunak',
-    tahun_lulus: '2025',
-    no_hp: '0813-6400-2233',
-    email: 'nadia.maharani@alumni.polibatam.ac.id',
-    status_alumni: 'Bekerja',
-    nama_perusahaan: 'PT Infineon Technologies Batam',
-    jabatan: 'IT Systems Analyst',
-    lokasi_kerja: 'Kabil Integrated Estate, Batam',
-    masa_tunggu_bulan: 2,
-    kesesuaian_bidang: 'Sangat Sesuai',
-    rentang_gaji: 'Rp 8.000.000 - Rp 10.000.000',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '10 Des 2026, 09:30 WIB'
-  },
-  {
-    id: 'TR-003',
-    nim: '4222101088',
-    nama_lengkap: 'Dimas Aditya Saputra',
-    program_studi: 'D4 Teknik Mekatronika',
-    tahun_lulus: '2025',
-    no_hp: '0852-7200-3344',
-    email: 'dimas.aditya@alumni.polibatam.ac.id',
-    status_alumni: 'Bekerja',
-    nama_perusahaan: 'PT Schneider Electric Manufacturing Batam',
-    jabatan: 'Automation & Robotics Engineer',
-    lokasi_kerja: 'Batamindo Industrial Park, Batam',
-    masa_tunggu_bulan: 0,
-    kesesuaian_bidang: 'Sangat Sesuai',
-    rentang_gaji: 'Rp 6.000.000 - Rp 8.000.000',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '09 Des 2026, 16:15 WIB'
-  },
-  {
-    id: 'TR-004',
-    nim: '4112101019',
-    nama_lengkap: 'Siti Aisyah Rahma',
-    program_studi: 'D4 Akuntansi Manajerial',
-    tahun_lulus: '2025',
-    no_hp: '0812-6100-4455',
-    email: 'aisyah.rahma@alumni.polibatam.ac.id',
-    status_alumni: 'Wirausaha',
-    nama_perusahaan: 'Batam Creative Digital Studio',
-    jabatan: 'Co-Founder & Finance Lead',
-    lokasi_kerja: 'Batam Center, Batam',
-    masa_tunggu_bulan: 3,
-    kesesuaian_bidang: 'Sesuai',
-    rentang_gaji: 'Rp 6.000.000 - Rp 8.000.000',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '09 Des 2026, 14:20 WIB'
-  },
-  {
-    id: 'TR-005',
-    nim: '4132101031',
-    nama_lengkap: 'Muhammad Iqbal Ramadhan',
-    program_studi: 'D4 Logistik Perdagangan Internasional',
-    tahun_lulus: '2024',
-    no_hp: '0821-7000-5566',
-    email: 'iqbal.ramadhan@alumni.polibatam.ac.id',
-    status_alumni: 'Bekerja',
-    nama_perusahaan: 'PT McDermott Indonesia',
-    jabatan: 'Supply Chain & Logistics Coordinator',
-    lokasi_kerja: 'Batu Ampar, Batam',
-    masa_tunggu_bulan: 1,
-    kesesuaian_bidang: 'Sangat Sesuai',
-    rentang_gaji: 'Rp 8.000.000 - Rp 10.000.000',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '08 Des 2026, 11:05 WIB'
-  },
-  {
-    id: 'TR-006',
-    nim: '3312301077',
-    nama_lengkap: 'Aulia Putri Kinanti',
-    program_studi: 'D3 Teknik Informatika',
-    tahun_lulus: '2026',
-    no_hp: '0813-7200-8899',
-    email: 'aulia.kinanti@alumni.polibatam.ac.id',
-    status_alumni: 'Melanjutkan Studi',
-    nama_perusahaan: 'Politeknik Negeri Batam (Alih Jenjang D4)',
-    jabatan: 'Mahasiswa D4 TRPL',
-    lokasi_kerja: 'Batam',
-    masa_tunggu_bulan: 0,
-    kesesuaian_bidang: 'Sangat Sesuai',
-    rentang_gaji: '-',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '08 Des 2026, 10:00 WIB'
-  },
-  {
-    id: 'TR-007',
-    nim: '3312301099',
-    nama_lengkap: 'Fajar Nugroho',
-    program_studi: 'D3 Teknik Informatika',
-    tahun_lulus: '2026',
-    no_hp: '0822-6800-7744',
-    email: 'fajar.nugroho@alumni.polibatam.ac.id',
-    status_alumni: 'Mencari Kerja',
-    nama_perusahaan: '-',
-    jabatan: '-',
-    lokasi_kerja: 'Batam',
-    masa_tunggu_bulan: 1,
-    kesesuaian_bidang: 'Sesuai',
-    rentang_gaji: '-',
-    sumber_data: 'API Tracer Study Pusat',
-    tanggal_update: '07 Des 2026, 15:45 WIB'
-  }
-];
+const formatWaktuSekarang = () => {
+  const now = new Date();
+  const tanggal = now.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+  const jam = now.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  return `${tanggal}, ${jam} WIB`;
+};
+
+const normalizeTracerItem = (item, index, syncTime) => {
+  const rawId = item.id_tracer ?? item.id ?? index + 1;
+  const formattedId =
+    typeof rawId === 'number' || /^\d+$/.test(String(rawId))
+      ? `TR-${String(rawId).padStart(3, '0')}`
+      : String(rawId);
+
+  return {
+    id: formattedId,
+    nim: item.nim != null && String(item.nim).trim() !== '' ? String(item.nim) : '-',
+    nama_lengkap: item.nama_lengkap || item.nama_alumni || 'Tanpa Nama',
+    program_studi: item.program_studi || item.prodi || '-',
+    tahun_lulus: item.tahun_lulus != null ? String(item.tahun_lulus) : '-',
+    no_hp: item.no_hp || '-',
+    email: item.email || '-',
+    status_alumni: item.status_alumni || 'Mencari Kerja',
+    nama_perusahaan: item.nama_perusahaan || '-',
+    jabatan: item.jabatan || '-',
+    lokasi_kerja: item.lokasi_kerja || '-',
+    masa_tunggu_bulan:
+      item.masa_tunggu_bulan !== null &&
+      item.masa_tunggu_bulan !== undefined &&
+      item.masa_tunggu_bulan !== ''
+        ? Number(item.masa_tunggu_bulan)
+        : null,
+    kesesuaian_bidang: item.kesesuaian_bidang || '-',
+    rentang_gaji: item.rentang_gaji || '-',
+    sumber_data: item.sumber_data || 'DummyJSON External API',
+    tanggal_update: item.tanggal_update || syncTime
+  };
+};
 
 export default function TracerStudy() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
-  // State Data Sementara (Dummy Frontend sebelum dihubungkan ke API website lain)
-  const [tracerData] = useState(INITIAL_MOCK_DATA);
+  // State Data dari External API
+  const [tracerData, setTracerData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSynced, setLastSynced] = useState('10 Des 2026, 09:30 WIB');
+  const [fetchError, setFetchError] = useState('');
+  const [lastSynced, setLastSynced] = useState('-');
   const [syncNotice, setSyncNotice] = useState('');
 
   // State Filter & Pagination
@@ -160,41 +78,78 @@ export default function TracerStudy() {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
 
-  // Simulasi tombol tarik ulang data dari API eksternal
-  const handleSimulateSync = () => {
-    setIsSyncing(true);
+  // Tarik data dari DummyJSON External API
+  const fetchTracerData = useCallback(async (isManualSync = false) => {
+    if (isManualSync) {
+      setIsSyncing(true);
+    } else {
+      setIsLoading(true);
+    }
+    setFetchError('');
     setSyncNotice('');
 
-    setTimeout(() => {
-      const now = new Date();
-      const formattedTime = now.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit'
+    try {
+      const response = await fetch(EXTERNAL_TRACER_API, {
+        cache: 'no-store'
       });
-      setLastSynced(`Hari ini, ${formattedTime} WIB`);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: Gagal mengambil data dari API Tracer Study.`);
+      }
+
+      const json = await response.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : Array.isArray(json.data)
+        ? json.data
+        : [];
+
+      const syncTime = formatWaktuSekarang();
+      const normalized = rawList.map((item, idx) =>
+        normalizeTracerItem(item, idx, syncTime)
+      );
+
+      setTracerData(normalized);
+      setLastSynced(syncTime);
+      setCurrentPage(1);
+
+      if (isManualSync) {
+        setSyncNotice(`Sinkronisasi berhasil. ${normalized.length} data alumni dimuat dari API.`);
+        setTimeout(() => setSyncNotice(''), 4000);
+      }
+    } catch (error) {
+      console.error('Error fetchTracerData:', error);
+      setFetchError(
+        error.message || 'Gagal terhubung ke API eksternal. Periksa koneksi internet Anda.'
+      );
+    } finally {
+      setIsLoading(false);
       setIsSyncing(false);
-      setSyncNotice('Simulasi sinkronisasi selesai. Siap dihubungkan ke endpoint API eksternal.');
-      setTimeout(() => setSyncNotice(''), 4000);
-    }, 700);
-  };
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTracerData(false);
+  }, [fetchTracerData]);
 
   // Perhitungan Kartu Statistik IKU
   const stats = useMemo(() => {
     const total = tracerData.length;
-    const terserap = tracerData.filter(
-      (d) => d.status_alumni === 'Bekerja' || d.status_alumni === 'Wirausaha'
-    ).length;
-    const persenTerserap = total ? ((terserap / total) * 100).toFixed(0) : 0;
-
     const alumniKerja = tracerData.filter(
       (d) => d.status_alumni === 'Bekerja' || d.status_alumni === 'Wirausaha'
     );
-    const avgTunggu = alumniKerja.length
+    const terserap = alumniKerja.length;
+    const persenTerserap = total ? ((terserap / total) * 100).toFixed(0) : 0;
+
+    const validWaitTimes = alumniKerja.filter(
+      (d) => d.masa_tunggu_bulan !== null && !Number.isNaN(d.masa_tunggu_bulan)
+    );
+    const avgTunggu = validWaitTimes.length
       ? (
-          alumniKerja.reduce((acc, cur) => acc + Number(cur.masa_tunggu_bulan || 0), 0) /
-          alumniKerja.length
+          validWaitTimes.reduce((acc, cur) => acc + cur.masa_tunggu_bulan, 0) /
+          validWaitTimes.length
         ).toFixed(1)
-      : 0;
+      : '0';
 
     const sesuai = tracerData.filter(
       (d) => d.kesesuaian_bidang === 'Sangat Sesuai' || d.kesesuaian_bidang === 'Sesuai'
@@ -206,25 +161,27 @@ export default function TracerStudy() {
 
   // Opsi dropdown dinamis dari data
   const availableYears = useMemo(() => {
-    return [...new Set(tracerData.map((d) => d.tahun_lulus))].sort((a, b) =>
-      b.localeCompare(a)
+    return [...new Set(tracerData.map((d) => d.tahun_lulus).filter((y) => y !== '-'))].sort(
+      (a, b) => b.localeCompare(a)
     );
   }, [tracerData]);
 
   const availableProdi = useMemo(() => {
-    return [...new Set(tracerData.map((d) => d.program_studi))].sort();
+    return [...new Set(tracerData.map((d) => d.program_studi).filter((p) => p !== '-'))].sort();
   }, [tracerData]);
 
   // Filtering
   const filteredData = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return tracerData.filter((item) => {
-      const q = searchQuery.toLowerCase();
       const matchSearch =
+        !q ||
         item.nama_lengkap.toLowerCase().includes(q) ||
         item.nim.toLowerCase().includes(q) ||
         item.program_studi.toLowerCase().includes(q) ||
         item.nama_perusahaan.toLowerCase().includes(q) ||
-        item.jabatan.toLowerCase().includes(q);
+        item.jabatan.toLowerCase().includes(q) ||
+        item.lokasi_kerja.toLowerCase().includes(q);
 
       const matchStatus =
         statusFilter === 'Semua' ? true : item.status_alumni === statusFilter;
@@ -255,7 +212,7 @@ export default function TracerStudy() {
     };
     return (
       <span
-        className={`border font-bold text-[10px] md:text-xs px-2.5 py-1 rounded-full ${
+        className={`border font-bold text-[10px] md:text-xs px-2.5 py-1 rounded-full whitespace-nowrap ${
           styles[status] || 'bg-slate-100 text-slate-600 border-slate-200'
         }`}
       >
@@ -344,7 +301,7 @@ export default function TracerStudy() {
                 <Globe className="w-4 h-4 text-blue-600 shrink-0" />
                 <div>
                   <span className="font-bold text-slate-800 block leading-tight">
-                    Sumber: External API (Preview)
+                    Sumber: External API (Live)
                   </span>
                   <span className="text-[10px] text-slate-400">Sinkron terakhir: {lastSynced}</span>
                 </div>
@@ -352,17 +309,33 @@ export default function TracerStudy() {
 
               <button
                 type="button"
-                onClick={handleSimulateSync}
-                disabled={isSyncing}
+                onClick={() => fetchTracerData(true)}
+                disabled={isSyncing || isLoading}
                 className="justify-center bg-[#1b439c] hover:bg-blue-800 disabled:opacity-60 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center space-x-2 shadow-sm transition-colors cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? 'Menarik Data...' : 'Sinkronisasi Data API'}</span>
+                <RefreshCw className={`w-4 h-4 ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
+                <span>{isSyncing || isLoading ? 'Menarik Data...' : 'Sinkronisasi Data API'}</span>
               </button>
             </div>
           </div>
 
-          {/* Notifikasi Simulasi Sinkronisasi */}
+          {/* Notifikasi Error / Berhasil Sinkronisasi */}
+          {fetchError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{fetchError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => fetchTracerData(true)}
+                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-[11px] self-start sm:self-auto cursor-pointer"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
           {syncNotice && (
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -376,7 +349,7 @@ export default function TracerStudy() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Cari nama alumni, NIM, program studi, atau nama perusahaan..."
+                placeholder="Cari nama alumni, NIM, program studi, perusahaan, atau lokasi..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -450,59 +423,72 @@ export default function TracerStudy() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {paginatedData.length > 0 ? (
-                    paginatedData.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="p-4">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-9 h-9 rounded-full bg-blue-100 text-[#1b439c] font-black flex items-center justify-center shrink-0">
-                              {item.nama_lengkap.charAt(0).toUpperCase()}
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan="5" className="p-8 text-center text-slate-400">
+                        Memuat data Tracer Study dari API eksternal...
+                      </td>
+                    </tr>
+                  ) : paginatedData.length > 0 ? (
+                    paginatedData.map((item) => {
+                      const subInfo = [item.jabatan, item.lokasi_kerja]
+                        .filter((val) => val && val !== '-')
+                        .join(' • ');
+
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="p-4">
+                            <div className="flex items-center space-x-3">
+                              <div className="w-9 h-9 rounded-full bg-blue-100 text-[#1b439c] font-black flex items-center justify-center shrink-0">
+                                {item.nama_lengkap.charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <p className="font-bold text-slate-900">{item.nama_lengkap}</p>
+                                <p className="text-[11px] text-slate-500">
+                                  {item.nim} •{' '}
+                                  <span className="font-semibold text-blue-600">
+                                    Lulus {item.tahun_lulus}
+                                  </span>
+                                </p>
+                                <p className="text-[10px] text-slate-400">{item.program_studi}</p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-bold text-slate-900">{item.nama_lengkap}</p>
-                              <p className="text-[11px] text-slate-500">
-                                {item.nim} •{' '}
-                                <span className="font-semibold text-blue-600">
-                                  Lulus {item.tahun_lulus}
-                                </span>
-                              </p>
-                              <p className="text-[10px] text-slate-400">{item.program_studi}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="p-4">{getStatusBadge(item.status_alumni)}</td>
-                        <td className="p-4">
-                          <p className="font-bold text-slate-800">{item.nama_perusahaan}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {item.jabatan !== '-' ? `${item.jabatan} • ` : ''}
-                            {item.lokasi_kerja}
-                          </p>
-                        </td>
-                        <td className="p-4">
-                          <p className="font-bold text-slate-800">
-                            {item.masa_tunggu_bulan} Bulan
-                          </p>
-                          <p className="text-[11px] text-slate-500">{item.kesesuaian_bidang}</p>
-                        </td>
-                        <td className="p-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedItem(item);
-                              setIsDetailOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-bold text-[11px] transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Detail</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                          </td>
+                          <td className="p-4">{getStatusBadge(item.status_alumni)}</td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-800">{item.nama_perusahaan}</p>
+                            <p className="text-[11px] text-slate-500">{subInfo || '-'}</p>
+                          </td>
+                          <td className="p-4">
+                            <p className="font-bold text-slate-800">
+                              {item.masa_tunggu_bulan !== null
+                                ? `${item.masa_tunggu_bulan} Bulan`
+                                : '-'}
+                            </p>
+                            <p className="text-[11px] text-slate-500">{item.kesesuaian_bidang}</p>
+                          </td>
+                          <td className="p-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedItem(item);
+                                setIsDetailOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-bold text-[11px] transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Detail</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
                       <td colSpan="5" className="p-8 text-center text-slate-400">
-                        Tidak ada data alumni yang cocok dengan filter pencarian.
+                        {fetchError
+                          ? 'Data belum dapat ditampilkan karena koneksi API gagal.'
+                          : 'Tidak ada data alumni yang cocok dengan filter pencarian.'}
                       </td>
                     </tr>
                   )}
@@ -577,7 +563,7 @@ export default function TracerStudy() {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -611,7 +597,9 @@ export default function TracerStudy() {
                 <div>
                   <p className="text-[10px] font-bold text-slate-400 uppercase">MASA TUNGGU KERJA</p>
                   <p className="font-semibold text-slate-700 mt-0.5">
-                    {selectedItem.masa_tunggu_bulan} Bulan setelah lulus
+                    {selectedItem.masa_tunggu_bulan !== null
+                      ? `${selectedItem.masa_tunggu_bulan} Bulan setelah lulus`
+                      : '-'}
                   </p>
                 </div>
                 <div>

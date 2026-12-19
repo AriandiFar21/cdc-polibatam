@@ -1,8 +1,41 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowLeft, ShieldCheck, LifeBuoy } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Eye, EyeOff, ArrowLeft, ShieldCheck, LifeBuoy, Loader2 } from 'lucide-react';
+import { API_BASE_URL } from '../../config/api';
 
-const LOGIN_URL = 'http://localhost:5050/login';
+// Aman baik API_BASE_URL = 'http://localhost:5050' maupun 'http://localhost:5050/api'
+const SERVER_URL = API_BASE_URL.replace(/\/+$/, '').replace(/\/api$/, '');
+const LOGIN_URL = `${SERVER_URL}/login`;
+
+const parseJwtPayload = (token) => {
+  try {
+    if (!token) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const jsonPayload = decodeURIComponent(
+      atob(padded)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(jsonPayload);
+  } catch {
+    return null;
+  }
+};
+
+const isTokenActive = (token) => {
+  if (!token) return false;
+  const payload = parseJwtPayload(token);
+  if (!payload) return false;
+  if (typeof payload.exp === 'number') {
+    const expMs = payload.exp > 1e12 ? payload.exp : payload.exp * 1000;
+    return expMs > Date.now();
+  }
+  return true;
+};
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -13,13 +46,39 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
+  // Cek apakah JWT masih aktif & praisi username jika Remember Me aktif
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+
+    if (token) {
+      if (isTokenActive(token)) {
+        localStorage.setItem('isAdminLoggedIn', 'true');
+        navigate('/admin/dashboard', { replace: true });
+        return;
+      }
+      // Token kedaluwarsa atau rusak: bersihkan sesi lama
+      localStorage.removeItem('token');
+      localStorage.removeItem('isAdminLoggedIn');
+      localStorage.removeItem('adminUser');
+      setErrorMessage('Sesi login Anda telah berakhir. Silakan login kembali.');
+    } else {
+      localStorage.removeItem('isAdminLoggedIn');
+    }
+
+    const remembered = localStorage.getItem('rememberedAdminUsername');
+    if (remembered) {
+      setUsername(remembered);
+      setRememberMe(true);
+    }
+  }, [navigate]);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setErrorMessage('');
 
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) {
-      setErrorMessage('Username/NIP/NIDN dan password wajib diisi.');
+      setErrorMessage('Username dan password wajib diisi.');
       return;
     }
 
@@ -28,6 +87,7 @@ export default function LoginPage() {
       const response = await fetch(LOGIN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // rememberMe ikut dikirim agar server.js mengatur JWT expiresIn: 7d atau 1d
         body: JSON.stringify({
           username: trimmedUsername,
           password,
@@ -38,20 +98,33 @@ export default function LoginPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.message || 'Login gagal. Periksa username dan password.');
+        throw new Error(data.message || data.error || 'Login gagal. Periksa username dan password.');
       }
 
-      if (data.token) {
-        localStorage.setItem('token', data.token);
+      if (!data.token) {
+        throw new Error('Token autentikasi tidak diterima dari server.');
       }
+
+      localStorage.setItem('token', data.token);
+
+      // Sesuai payload JWT dari server.js: { id, username, iat, exp }
+      const payload = parseJwtPayload(data.token);
+      const adminUser = {
+        id: payload?.id ?? null,
+        username: payload?.username || trimmedUsername,
+      };
+
+      localStorage.setItem('adminUser', JSON.stringify(adminUser));
       localStorage.setItem('isAdminLoggedIn', 'true');
+
       if (rememberMe) {
         localStorage.setItem('rememberedAdminUsername', trimmedUsername);
       } else {
         localStorage.removeItem('rememberedAdminUsername');
       }
 
-      navigate('/admin', { replace: true });
+      window.dispatchEvent(new Event('cdc-auth-changed'));
+      navigate('/admin/dashboard', { replace: true });
     } catch (err) {
       setErrorMessage(err.message || 'Tidak dapat terhubung ke server.');
     } finally {
@@ -81,13 +154,14 @@ export default function LoginPage() {
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1b3a8a] px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
         >
-          <ArrowLeft size={16} /> Kembali ke Portal Publik
-        </button>
+          <ArrowLeft className="w-4 h-4" />
+          <span>Kembali ke Portal Publik</span>
+        </Link>
       </header>
 
       {/* Main Content */}
@@ -140,9 +214,9 @@ export default function LoginPage() {
           {/* Kolom Kiri: Form Box Biru */}
           <div className="bg-[#1b3a8a] text-white rounded-2xl sm:rounded-[2rem] p-6 sm:p-8 md:p-12 shadow-2xl flex flex-col justify-center order-2 md:order-1">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-bold mb-6 sm:mb-10 text-center leading-snug">
-              Login CDC Politeknik Negeri
+              Login Admin CDC
               <br className="hidden sm:block" />
-              Polibatam
+              Politeknik Negeri Batam
             </h2>
 
             {errorMessage && (
@@ -154,13 +228,14 @@ export default function LoginPage() {
             <form onSubmit={handleLogin} className="space-y-4 sm:space-y-5">
               <div>
                 <label className="block text-xs sm:text-sm font-medium mb-1.5 sm:mb-2">
-                  Username / NIP / NIDN
+                  Username
                 </label>
                 <input
                   type="text"
+                  autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Masukkan username atau NIP/NIDN"
+                  placeholder="Masukkan username"
                   className="w-full px-3 sm:px-4 py-2.5 sm:py-3.5 rounded-lg sm:rounded-xl text-slate-800 bg-white focus:outline-none focus:ring-4 focus:ring-blue-400/50 font-medium text-xs sm:text-sm transition-all"
                   required
                 />
@@ -170,7 +245,11 @@ export default function LoginPage() {
                 <div className="flex justify-between items-center mb-1.5 sm:mb-2">
                   <label className="block text-xs sm:text-sm font-medium">Password</label>
                   <a
-                    href="#"
+                    href="#lupa-password"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setErrorMessage('Hubungi Helpdesk IT CDC Polibatam untuk reset password.');
+                    }}
                     className="text-[10px] sm:text-xs text-blue-200 hover:text-white transition-colors"
                   >
                     Lupa Password?
@@ -179,6 +258,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
@@ -189,6 +269,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                    aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                   >
                     {showPassword ? (
                       <EyeOff size={16} className="sm:w-[18px] sm:h-[18px]" />
@@ -211,16 +292,17 @@ export default function LoginPage() {
                   htmlFor="remember"
                   className="text-[10px] sm:text-sm font-medium text-blue-100 cursor-pointer"
                 >
-                  Ingat saya di perangkat ini
+                  Ingat saya di perangkat ini (7 hari)
                 </label>
               </div>
 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full bg-white text-[#1b3a8a] font-bold py-2.5 sm:py-3.5 rounded-lg sm:rounded-xl shadow-lg hover:bg-slate-100 disabled:opacity-60 transition-colors text-xs sm:text-sm cursor-pointer"
+                className="w-full bg-white text-[#1b3a8a] font-bold py-2.5 sm:py-3.5 rounded-lg sm:rounded-xl shadow-lg hover:bg-slate-100 disabled:opacity-60 transition-colors text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2"
               >
-                {isLoading ? 'Memeriksa...' : 'Login'}
+                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isLoading ? 'Memeriksa...' : 'Login'}</span>
               </button>
             </form>
           </div>
@@ -231,12 +313,12 @@ export default function LoginPage() {
       <footer className="w-full px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row justify-between items-center text-[10px] sm:text-xs text-slate-400 font-medium border-t border-slate-200 mt-auto bg-white text-center md:text-left gap-2 sm:gap-0">
         <p>© 2026 Career Development Center (CDC) Politeknik Negeri Batam • All Rights Reserved</p>
         <div className="flex items-center gap-2 sm:gap-4 mt-1 sm:mt-0">
-          <a href="#" className="hover:text-slate-600 transition-colors">
+          <a href="#privasi" onClick={(e) => e.preventDefault()} className="hover:text-slate-600 transition-colors">
             Kebijakan Privasi
           </a>
           <span className="hidden sm:inline">•</span>
           <span className="sm:hidden">|</span>
-          <a href="#" className="hover:text-slate-600 transition-colors">
+          <a href="#syarat" onClick={(e) => e.preventDefault()} className="hover:text-slate-600 transition-colors">
             Syarat &amp; Ketentuan
           </a>
         </div>

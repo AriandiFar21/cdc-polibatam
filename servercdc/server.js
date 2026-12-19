@@ -1,26 +1,33 @@
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
+const path = require('path'); // <-- Ditambahkan
 require('dotenv').config();
 
 const db = require('./config/db');
 const lowonganRoutes = require('./routes/lowonganRoutes');
 const agendaRoutes = require('./routes/agendaRoutes');
 const artikelRoutes = require('./routes/artikelRoutes');
+const magangRoutes = require('./routes/magangRoutes');
+const faqRoutes = require('./routes/faqRoutes');
+const rekapTracerRoutes = require('./routes/rekapTracerRoutes');
+const beritaRoutes = require('./routes/beritaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5050;
 
-app.use(cors({
-    origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-}));
+app.use(cors());
 app.use(express.json());
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); // <-- Ditambahkan
 
 // Routing API
 app.use('/api/lowongan', lowonganRoutes);
 app.use('/api/agenda', agendaRoutes);
 app.use('/api/artikel', artikelRoutes);
+app.use(['/magang', '/api/magang'], magangRoutes);
+app.use(['/faq', '/api/faq'], faqRoutes);
+app.use('/api/rekap-tracer', rekapTracerRoutes);
+app.use('/api/berita', beritaRoutes);
 
 app.post('/login', async (req, res) => {
     const { username, password, rememberMe } = req.body;

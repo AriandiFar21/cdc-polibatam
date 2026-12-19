@@ -17,6 +17,7 @@ const PROGRAM_LINKS = [
 const INFO_LINKS = [
     { label: 'Tentang Kami', path: '/tentang' },
     { label: 'Tips & Artikel Karier', path: '/tips' },
+    { label: 'Berita Terbaru', path: '/berita' },
     { label: 'FAQ (Pusat Bantuan)', path: '/faq', dividerTop: true },
 ];
 

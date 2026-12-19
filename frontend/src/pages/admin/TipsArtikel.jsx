@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from '../../Admin/Header';
 import Sidebar from '../../Admin/Sidebar';
 import {
   FileText, CheckCircle2, Clock, Eye, Plus, Search,
   ChevronLeft, ChevronRight, Pencil, Trash2, X,
-  AlertCircle, Calendar, User, Tag, TrendingUp, BookOpen
+  AlertCircle, Calendar, User, Tag, TrendingUp, BookOpen,
+  Upload, Image as ImageIcon, Link2,
+  Bold, Italic, Underline, Strikethrough,
+  AlignLeft, AlignCenter, AlignRight, AlignJustify,
+  List, ListOrdered, Undo2, Redo2, RemoveFormatting, Highlighter
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5050/artikel';
+const SERVER_URL = 'http://localhost:5050';
+const API_URL = `${SERVER_URL}/api/artikel`;
 
 const KATEGORI_OPTIONS = [
   'CV & Resume',
@@ -17,6 +22,666 @@ const KATEGORI_OPTIONS = [
   'Soft Skills',
   'Magang'
 ];
+
+const FONT_FAMILIES = [
+  { label: 'Arial', value: 'Arial, Helvetica, sans-serif', match: 'arial' },
+  { label: 'Times New Roman', value: '"Times New Roman", Times, serif', match: 'times' },
+  { label: 'Georgia', value: 'Georgia, serif', match: 'georgia' },
+  { label: 'Verdana', value: 'Verdana, Geneva, sans-serif', match: 'verdana' },
+  { label: 'Tahoma', value: 'Tahoma, Geneva, sans-serif', match: 'tahoma' },
+  { label: 'Trebuchet MS', value: '"Trebuchet MS", sans-serif', match: 'trebuchet' },
+  { label: 'Courier New', value: '"Courier New", Courier, monospace', match: 'courier' }
+];
+
+const FONT_SIZES = ['10', '11', '12', '14', '16', '18', '20', '24', '28', '32', '36'];
+
+const BLOCK_STYLES = [
+  { label: 'Teks Normal', value: 'p' },
+  { label: 'Judul 1 (H1)', value: 'h1' },
+  { label: 'Judul 2 (H2)', value: 'h2' },
+  { label: 'Judul 3 (H3)', value: 'h3' },
+  { label: 'Kutipan', value: 'blockquote' }
+];
+
+const ALLOWED_STYLE_PROPS = new Set([
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+  'text-align',
+  'color',
+  'background-color',
+  'margin-left',
+  'padding-left',
+  'line-height'
+]);
+
+const RICH_CONTENT_CLASSES =
+  'text-slate-800 leading-relaxed break-words ' +
+  '[&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:leading-tight ' +
+  '[&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-2.5 [&_h2]:mb-1 [&_h2]:leading-snug ' +
+  '[&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-2 [&_h3]:mb-1 ' +
+  '[&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-1.5 ' +
+  '[&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-1.5 ' +
+  '[&_blockquote]:border-l-4 [&_blockquote]:border-blue-300 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:my-2 ' +
+  '[&_a]:text-blue-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through';
+
+const getImageUrl = (gambar) => {
+  if (!gambar) return '';
+  const trimmed = String(gambar).trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/')) {
+    return `${SERVER_URL}${trimmed}`;
+  }
+  return `${SERVER_URL}/uploads/artikel/${trimmed}`;
+};
+
+const hasHtmlTags = (str) => /<[a-z][\s\S]*>/i.test(String(str || ''));
+
+const stripHtml = (str) =>
+  String(str || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const normalizeInitialHtml = (raw) => {
+  const str = String(raw || '');
+  if (!str.trim()) return '';
+  if (hasHtmlTags(str)) return str;
+  const escaped = str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped.replace(/\n/g, '<br>');
+};
+
+const sanitizeArticleHtml = (rawHtml) => {
+  const html = normalizeInitialHtml(rawHtml);
+  if (!html || typeof window === 'undefined') return '';
+
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc
+    .querySelectorAll(
+      'script, style, iframe, object, embed, form, input, button, textarea, select, meta, link'
+    )
+    .forEach((el) => el.remove());
+
+  doc.body.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase();
+      const val = attr.value || '';
+
+      if (name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+        return;
+      }
+
+      if (name === 'href' || name === 'src') {
+        const lower = val.trim().toLowerCase();
+        if (
+          lower.startsWith('javascript:') ||
+          lower.startsWith('vbscript:') ||
+          lower.startsWith('data:text/html')
+        ) {
+          el.removeAttribute(attr.name);
+        }
+        return;
+      }
+
+      if (name === 'style') {
+        const safeDecls = val
+          .split(';')
+          .map((d) => d.trim())
+          .filter(Boolean)
+          .filter((decl) => {
+            const colonIdx = decl.indexOf(':');
+            if (colonIdx === -1) return false;
+            const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+            const propVal = decl.slice(colonIdx + 1).trim().toLowerCase();
+            if (!ALLOWED_STYLE_PROPS.has(prop)) return false;
+            if (propVal.includes('expression(') || propVal.includes('url(')) return false;
+            return true;
+          });
+        if (safeDecls.length > 0) {
+          el.setAttribute('style', safeDecls.join('; '));
+        } else {
+          el.removeAttribute('style');
+        }
+      }
+    });
+
+    if (el.tagName === 'A' && el.hasAttribute('href')) {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+
+  return doc.body.innerHTML;
+};
+
+// Thumbnail kecil untuk tabel dengan fallback ke kotak kode kategori
+function ArtikelThumbnail({ gambar, alt, katStyle }) {
+  const [imgError, setImgError] = useState(false);
+  const src = getImageUrl(gambar);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [gambar]);
+
+  if (!src || imgError) {
+    return (
+      <div
+        className={`w-12 h-12 rounded-xl border flex items-center justify-center flex-shrink-0 font-extrabold text-[10px] tracking-tight ${katStyle.box}`}
+      >
+        {katStyle.short}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setImgError(true)}
+      className="w-12 h-12 rounded-xl border border-slate-200 object-cover flex-shrink-0 bg-slate-100"
+    />
+  );
+}
+
+// Komponen Rich Text Editor bergaya Microsoft Word / Google Docs
+function RichTextEditor({ value, onChange, placeholder }) {
+  const editorRef = useRef(null);
+  const savedRangeRef = useRef(null);
+  const isInternalChangeRef = useRef(false);
+
+  const [currentFont, setCurrentFont] = useState(FONT_FAMILIES[0].value);
+  const [currentSize, setCurrentSize] = useState('14');
+  const [currentBlock, setCurrentBlock] = useState('p');
+  const [textColor, setTextColor] = useState('#1e293b');
+  const [highlightColor, setHighlightColor] = useState('#fef08a');
+  const [active, setActive] = useState({});
+
+  useEffect(() => {
+    if (!editorRef.current) return;
+    if (isInternalChangeRef.current) {
+      isInternalChangeRef.current = false;
+      return;
+    }
+    const nextHtml = normalizeInitialHtml(value);
+    if (editorRef.current.innerHTML !== nextHtml) {
+      editorRef.current.innerHTML = nextHtml;
+    }
+  }, [value]);
+
+  const emitChange = () => {
+    if (!editorRef.current) return;
+    isInternalChangeRef.current = true;
+    onChange(editorRef.current.innerHTML);
+  };
+
+  const saveSelection = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (editorRef.current && editorRef.current.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
+    }
+  };
+
+  const restoreSelection = () => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    if (savedRangeRef.current) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+    }
+  };
+
+  const updateToolbarState = () => {
+    saveSelection();
+    try {
+      setActive({
+        bold: document.queryCommandState('bold'),
+        italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'),
+        strikeThrough: document.queryCommandState('strikeThrough'),
+        justifyLeft: document.queryCommandState('justifyLeft'),
+        justifyCenter: document.queryCommandState('justifyCenter'),
+        justifyRight: document.queryCommandState('justifyRight'),
+        justifyFull: document.queryCommandState('justifyFull'),
+        insertUnorderedList: document.queryCommandState('insertUnorderedList'),
+        insertOrderedList: document.queryCommandState('insertOrderedList')
+      });
+
+      const blockVal = String(document.queryCommandValue('formatBlock') || 'p')
+        .replace(/[<>]/g, '')
+        .toLowerCase();
+      setCurrentBlock(['h1', 'h2', 'h3', 'blockquote'].includes(blockVal) ? blockVal : 'p');
+
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && editorRef.current?.contains(sel.anchorNode)) {
+        const el =
+          sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+        if (el) {
+          const computed = window.getComputedStyle(el);
+          const fam = (computed.fontFamily || '').toLowerCase();
+          const matchedFont = FONT_FAMILIES.find((f) => fam.includes(f.match));
+          if (matchedFont) setCurrentFont(matchedFont.value);
+
+          const px = Math.round(parseFloat(computed.fontSize) || 14);
+          setCurrentSize(String(px));
+        }
+      }
+    } catch {
+      // Abaikan jika browser belum memiliki range aktif
+    }
+  };
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', updateToolbarState);
+    return () => document.removeEventListener('selectionchange', updateToolbarState);
+  });
+
+  const runCommand = (cmd, val = null) => {
+    restoreSelection();
+    document.execCommand(cmd, false, val);
+    emitChange();
+    updateToolbarState();
+  };
+
+  const handleFontFamily = (fontValue) => {
+    restoreSelection();
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand('fontName', false, fontValue);
+    document.execCommand('styleWithCSS', false, false);
+    setCurrentFont(fontValue);
+    emitChange();
+    saveSelection();
+  };
+
+  const handleFontSize = (pxValue) => {
+    restoreSelection();
+    const numeric = Number(pxValue);
+    if (!Number.isFinite(numeric) || numeric < 8 || numeric > 72 || !editorRef.current) return;
+
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
+      const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+      if (range && editorRef.current.contains(range.commonAncestorContainer)) {
+        const span = document.createElement('span');
+        span.style.fontSize = `${numeric}px`;
+        span.appendChild(document.createTextNode('\u200B'));
+        range.insertNode(span);
+        const nextRange = document.createRange();
+        nextRange.setStart(span.firstChild, 1);
+        nextRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      }
+    } else {
+      document.execCommand('styleWithCSS', false, false);
+      document.execCommand('fontSize', false, '7');
+      editorRef.current.querySelectorAll('font[size="7"]').forEach((fontEl) => {
+        const span = document.createElement('span');
+        span.style.fontSize = `${numeric}px`;
+        while (fontEl.firstChild) {
+          span.appendChild(fontEl.firstChild);
+        }
+        span.querySelectorAll('[style]').forEach((child) => {
+          if (child.style && child.style.fontSize) {
+            child.style.fontSize = '';
+            if (!child.getAttribute('style')?.trim()) child.removeAttribute('style');
+          }
+        });
+        fontEl.parentNode.replaceChild(span, fontEl);
+      });
+      editorRef.current.querySelectorAll('span').forEach((s) => {
+        if (
+          s.style.fontSize === 'xxx-large' ||
+          s.style.fontSize === '-webkit-xxx-large'
+        ) {
+          s.style.fontSize = `${numeric}px`;
+        }
+      });
+    }
+
+    setCurrentSize(String(numeric));
+    emitChange();
+    saveSelection();
+  };
+
+  const stepFontSize = (delta) => {
+    const cur = Number(currentSize) || 14;
+    const next = Math.min(36, Math.max(10, cur + delta));
+    handleFontSize(next);
+  };
+
+  const handleBlockStyle = (tag) => {
+    restoreSelection();
+    document.execCommand('formatBlock', false, `<${tag}>`);
+    setCurrentBlock(tag);
+    emitChange();
+    saveSelection();
+  };
+
+  const handleColor = (cmd, color) => {
+    restoreSelection();
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand(cmd, false, color);
+    document.execCommand('styleWithCSS', false, false);
+    emitChange();
+    saveSelection();
+  };
+
+  const handleInsertLink = () => {
+    restoreSelection();
+    const raw = window.prompt('Masukkan URL tautan (contoh: https://polibatam.ac.id):');
+    if (!raw) return;
+    let url = raw.trim();
+    if (/^javascript:/i.test(url) || /^vbscript:/i.test(url)) {
+      alert('URL tidak valid.');
+      return;
+    }
+    if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
+      url = `https://${url}`;
+    }
+    document.execCommand('createLink', false, url);
+    emitChange();
+    saveSelection();
+  };
+
+  const btnCls = (isOn) =>
+    `p-1.5 rounded-md border transition-colors cursor-pointer ${
+      isOn
+        ? 'bg-blue-100 text-blue-700 border-blue-300'
+        : 'bg-white text-slate-600 border-transparent hover:bg-slate-100 hover:border-slate-200'
+    }`;
+
+  const sizeOptions = FONT_SIZES.includes(currentSize)
+    ? FONT_SIZES
+    : [...FONT_SIZES, currentSize].sort((a, b) => Number(a) - Number(b));
+
+  return (
+    <div className="border border-slate-300 rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-blue-500">
+      {/* Toolbar gaya Word / Docs */}
+      <div className="bg-slate-50 border-b border-slate-200 p-2 flex flex-wrap items-center gap-1.5">
+        {/* Undo / Redo */}
+        <button
+          type="button"
+          title="Undo"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('undo')}
+          className={btnCls(false)}
+        >
+          <Undo2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Redo"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('redo')}
+          className={btnCls(false)}
+        >
+          <Redo2 className="w-3.5 h-3.5" />
+        </button>
+
+        <span className="w-px h-5 bg-slate-200 mx-0.5" />
+
+        {/* Gaya Paragraf / Heading */}
+        <select
+          title="Gaya Teks"
+          value={currentBlock}
+          onMouseDown={saveSelection}
+          onChange={(e) => handleBlockStyle(e.target.value)}
+          className="text-[11px] font-medium bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-400 cursor-pointer"
+        >
+          {BLOCK_STYLES.map((b) => (
+            <option key={b.value} value={b.value}>
+              {b.label}
+            </option>
+          ))}
+        </select>
+
+        {/* Font Family */}
+        <select
+          title="Jenis Font"
+          value={currentFont}
+          onMouseDown={saveSelection}
+          onChange={(e) => handleFontFamily(e.target.value)}
+          className="text-[11px] font-medium bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-700 max-w-[130px] focus:outline-none focus:ring-1 focus:ring-blue-400 cursor-pointer"
+        >
+          {FONT_FAMILIES.map((f) => (
+            <option key={f.label} value={f.value} style={{ fontFamily: f.value }}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+
+        {/* Font Size (Dropdown + Tombol A- / A+) */}
+        <div className="flex items-center border border-slate-200 rounded-md bg-white overflow-hidden">
+          <button
+            type="button"
+            title="Perkecil Ukuran Font"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => stepFontSize(-2)}
+            className="px-1.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            A-
+          </button>
+          <select
+            title="Ukuran Font (px)"
+            value={currentSize}
+            onMouseDown={saveSelection}
+            onChange={(e) => handleFontSize(e.target.value)}
+            className="text-[11px] font-semibold bg-white border-x border-slate-200 px-1.5 py-1 text-slate-700 focus:outline-none cursor-pointer"
+          >
+            {sizeOptions.map((sz) => (
+              <option key={sz} value={sz}>
+                {sz}px
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            title="Perbesar Ukuran Font"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => stepFontSize(2)}
+            className="px-1.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            A+
+          </button>
+        </div>
+
+        <span className="w-px h-5 bg-slate-200 mx-0.5" />
+
+        {/* Bold, Italic, Underline, Strikethrough */}
+        <button
+          type="button"
+          title="Tebal (Ctrl+B)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('bold')}
+          className={btnCls(active.bold)}
+        >
+          <Bold className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Miring (Ctrl+I)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('italic')}
+          className={btnCls(active.italic)}
+        >
+          <Italic className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Garis Bawah (Ctrl+U)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('underline')}
+          className={btnCls(active.underline)}
+        >
+          <Underline className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Coret"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('strikeThrough')}
+          className={btnCls(active.strikeThrough)}
+        >
+          <Strikethrough className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Warna Teks & Stabilo */}
+        <label
+          title="Warna Teks"
+          onMouseDown={saveSelection}
+          className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer"
+        >
+          <span
+            className="text-[11px] font-black leading-none border-b-2 px-0.5"
+            style={{ borderColor: textColor }}
+          >
+            A
+          </span>
+          <input
+            type="color"
+            value={textColor}
+            onChange={(e) => {
+              setTextColor(e.target.value);
+              handleColor('foreColor', e.target.value);
+            }}
+            className="w-4 h-4 p-0 border-0 bg-transparent cursor-pointer"
+          />
+        </label>
+
+        <label
+          title="Warna Sorotan (Highlight)"
+          onMouseDown={saveSelection}
+          className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer"
+        >
+          <Highlighter className="w-3.5 h-3.5 text-slate-600" />
+          <input
+            type="color"
+            value={highlightColor}
+            onChange={(e) => {
+              setHighlightColor(e.target.value);
+              handleColor('hiliteColor', e.target.value);
+            }}
+            className="w-4 h-4 p-0 border-0 bg-transparent cursor-pointer"
+          />
+        </label>
+
+        <span className="w-px h-5 bg-slate-200 mx-0.5" />
+
+        {/* Alignment */}
+        <button
+          type="button"
+          title="Rata Kiri"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('justifyLeft')}
+          className={btnCls(active.justifyLeft)}
+        >
+          <AlignLeft className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Rata Tengah"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('justifyCenter')}
+          className={btnCls(active.justifyCenter)}
+        >
+          <AlignCenter className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Rata Kanan"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('justifyRight')}
+          className={btnCls(active.justifyRight)}
+        >
+          <AlignRight className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Rata Kiri-Kanan (Justify)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('justifyFull')}
+          className={btnCls(active.justifyFull)}
+        >
+          <AlignJustify className="w-3.5 h-3.5" />
+        </button>
+
+        <span className="w-px h-5 bg-slate-200 mx-0.5" />
+
+        {/* List, Link & Clear Formatting */}
+        <button
+          type="button"
+          title="Daftar Poin (Bullet)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('insertUnorderedList')}
+          className={btnCls(active.insertUnorderedList)}
+        >
+          <List className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Daftar Bernomor"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('insertOrderedList')}
+          className={btnCls(active.insertOrderedList)}
+        >
+          <ListOrdered className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Sisipkan Tautan"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleInsertLink}
+          className={btnCls(false)}
+        >
+          <Link2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          title="Hapus Format Teks"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => runCommand('removeFormat')}
+          className={btnCls(false)}
+        >
+          <RemoveFormatting className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Area Dokumen */}
+      <div className="bg-slate-100/70 p-3">
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          data-placeholder={placeholder}
+          onInput={emitChange}
+          onKeyUp={updateToolbarState}
+          onMouseUp={updateToolbarState}
+          onBlur={saveSelection}
+          style={{ fontFamily: FONT_FAMILIES[0].value, fontSize: '14px' }}
+          className={`min-h-[220px] max-h-[360px] overflow-y-auto bg-white border border-slate-200 rounded-lg p-5 shadow-inner outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none ${RICH_CONTENT_CLASSES}`}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function TipsArtikel() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -43,9 +708,12 @@ export default function TipsArtikel() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedArtikel, setSelectedArtikel] = useState(null);
+  const [editorKey, setEditorKey] = useState(0);
 
-  // 4. Form State
-  const emptyForm = {
+  // 4. Form & Foto CRUD States
+  const getTodayStr = () => new Date().toISOString().split('T')[0];
+
+  const getEmptyForm = () => ({
     id_artikel: null,
     judul: '',
     kategori: 'CV & Resume',
@@ -54,19 +722,37 @@ export default function TipsArtikel() {
     gambar: '',
     penulis: '',
     waktu_baca: '4 menit baca',
-    tanggal_posting: new Date().toISOString().split('T')[0],
+    tanggal_posting: getTodayStr(),
     status: 'Published'
-  };
-  const [formData, setFormData] = useState(emptyForm);
+  });
+
+  const [formData, setFormData] = useState(getEmptyForm);
+  const [gambarMode, setGambarMode] = useState('upload'); // 'upload' | 'url'
+  const [gambarFile, setGambarFile] = useState(null);
+  const [gambarPreview, setGambarPreview] = useState('');
+  const [hapusGambar, setHapusGambar] = useState(false);
+  const [detailImgError, setDetailImgError] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // Buat object URL untuk preview foto upload baru & bersihkan agar tidak bocor memori
+  useEffect(() => {
+    if (!gambarFile) {
+      setGambarPreview('');
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(gambarFile);
+    setGambarPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [gambarFile]);
 
   // Ambil data artikel dari MySQL
   const fetchArtikel = async () => {
     try {
       setIsLoading(true);
       const response = await fetch(API_URL);
-      if (!response.ok) throw new Error('Gagal memuat data artikel');
+      if (!response.ok) throw new Error(`HTTP ${response.status}: Gagal memuat data artikel`);
       const data = await response.json();
-      setArtikelData(data);
+      setArtikelData(Array.isArray(data) ? data : data.data ?? []);
     } catch (error) {
       console.error('Error fetchArtikel:', error);
     } finally {
@@ -80,19 +766,21 @@ export default function TipsArtikel() {
 
   // 5. Computed Stats Cards
   const totalArtikel = artikelData.length;
-  const totalPublished = artikelData.filter((d) => d.status === 'Published').length;
-  const totalReview = artikelData.filter((d) => d.status !== 'Published').length;
-  const totalPembaca = artikelData.reduce((acc, item) => acc + Number(item.pembaca || 0), 0);
+  const totalPublished = artikelData.filter((d) => d?.status === 'Published').length;
+  const totalReview = artikelData.filter((d) => d?.status !== 'Published').length;
+  const totalPembaca = artikelData.reduce((acc, item) => acc + Number(item?.pembaca || 0), 0);
 
   // 6. Computed Filters, Sorting & Pagination
   const filteredData = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     const filtered = artikelData.filter((item) => {
-      const query = searchQuery.toLowerCase();
+      if (!item) return false;
       const matchSearch =
-        item.judul.toLowerCase().includes(query) ||
-        item.penulis.toLowerCase().includes(query) ||
-        item.kategori.toLowerCase().includes(query) ||
-        item.ringkasan.toLowerCase().includes(query);
+        !query ||
+        (item.judul || '').toLowerCase().includes(query) ||
+        (item.penulis || '').toLowerCase().includes(query) ||
+        (item.kategori || '').toLowerCase().includes(query) ||
+        (item.ringkasan || '').toLowerCase().includes(query);
 
       const matchKategori = kategoriFilter === 'Semua' ? true : item.kategori === kategoriFilter;
       const matchStatus = statusFilter === 'Semua' ? true : item.status === statusFilter;
@@ -101,13 +789,19 @@ export default function TipsArtikel() {
     });
 
     if (sortOrder === 'terbaru') {
-      return [...filtered].sort((a, b) => b.tanggal_posting.localeCompare(a.tanggal_posting));
+      return [...filtered].sort((a, b) =>
+        String(b.tanggal_posting || '').localeCompare(String(a.tanggal_posting || ''))
+      );
     }
     if (sortOrder === 'terlama') {
-      return [...filtered].sort((a, b) => a.tanggal_posting.localeCompare(b.tanggal_posting));
+      return [...filtered].sort((a, b) =>
+        String(a.tanggal_posting || '').localeCompare(String(b.tanggal_posting || ''))
+      );
     }
     if (sortOrder === 'judul') {
-      return [...filtered].sort((a, b) => a.judul.localeCompare(b.judul));
+      return [...filtered].sort((a, b) =>
+        String(a.judul || '').localeCompare(String(b.judul || ''))
+      );
     }
     return filtered;
   }, [artikelData, searchQuery, kategoriFilter, statusFilter, sortOrder]);
@@ -125,7 +819,8 @@ export default function TipsArtikel() {
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
-    const [year, month, day] = dateStr.split('-');
+    const clean = String(dateStr).slice(0, 10);
+    const [year, month, day] = clean.split('-');
     if (!year || !month || !day) return dateStr;
     return `${parseInt(day, 10)} ${bulan[parseInt(month, 10) - 1]} ${year}`;
   };
@@ -212,21 +907,101 @@ export default function TipsArtikel() {
     }
   };
 
+  // --- HANDLERS (CRUD Foto) ---
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      alert('Format foto harus JPG, JPEG, PNG, WEBP, atau GIF.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Ukuran foto maksimal 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setGambarFile(file);
+    setHapusGambar(false);
+  };
+
+  const handleRemoveFormFoto = () => {
+    setGambarFile(null);
+    setHapusGambar(true);
+    setFormData((prev) => ({ ...prev, gambar: '' }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleDeleteDetailFoto = async (item) => {
+    if (!item?.gambar) return;
+    if (!window.confirm(`Hapus foto sampul dari artikel "${item.judul}"?`)) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/${item.id_artikel}/gambar`, {
+        method: 'DELETE'
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(result.message || `Gagal menghapus foto (HTTP ${res.status})`);
+        return;
+      }
+
+      const updated = result.data || { ...item, gambar: null };
+      setArtikelData((prev) =>
+        prev.map((row) => (row.id_artikel === item.id_artikel ? updated : row))
+      );
+      setSelectedArtikel(updated);
+      setDetailImgError(false);
+    } catch (error) {
+      alert(`Terjadi kesalahan koneksi ke server backend (${API_URL}).`);
+      console.error(error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // --- HANDLERS (CRUD Modals) ---
   const handleOpenAddModal = () => {
     setIsEditMode(false);
-    setFormData(emptyForm);
+    setFormData(getEmptyForm());
+    setGambarFile(null);
+    setHapusGambar(false);
+    setGambarMode('upload');
+    setEditorKey((k) => k + 1);
     setIsAddEditOpen(true);
   };
 
   const handleOpenEditModal = (item) => {
     setIsEditMode(true);
-    setFormData({ ...item });
+    setFormData({
+      id_artikel: item.id_artikel,
+      judul: item.judul || '',
+      kategori: item.kategori || 'CV & Resume',
+      ringkasan: item.ringkasan || '',
+      isi_artikel: item.isi_artikel || '',
+      gambar: item.gambar || '',
+      penulis: item.penulis || '',
+      waktu_baca: item.waktu_baca || '4 menit baca',
+      tanggal_posting: item.tanggal_posting
+        ? String(item.tanggal_posting).slice(0, 10)
+        : getTodayStr(),
+      status: item.status || 'Published',
+    });
+    setGambarFile(null);
+    setHapusGambar(false);
+    const isExternalUrl = /^https?:\/\//i.test(String(item.gambar || '').trim());
+    setGambarMode(isExternalUrl ? 'url' : 'upload');
+    setEditorKey((k) => k + 1);
     setIsAddEditOpen(true);
   };
 
   const handleOpenDetailModal = (item) => {
     setSelectedArtikel(item);
+    setDetailImgError(false);
     setIsDetailOpen(true);
   };
 
@@ -238,11 +1013,41 @@ export default function TipsArtikel() {
   const handleFormChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (name === 'gambar' && value.trim()) {
+      setHapusGambar(false);
+    }
   };
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+
+    if (!stripHtml(formData.isi_artikel)) {
+      alert('Isi lengkap artikel wajib diisi.');
+      return;
+    }
+
     setIsSubmitting(true);
+
+    const fd = new FormData();
+    fd.append('judul', formData.judul.trim());
+    fd.append('kategori', formData.kategori);
+    fd.append('ringkasan', formData.ringkasan.trim());
+    fd.append('isi_artikel', formData.isi_artikel.trim());
+    fd.append('penulis', formData.penulis.trim());
+    fd.append('waktu_baca', formData.waktu_baca.trim() || '4 menit baca');
+    fd.append(
+      'tanggal_posting',
+      String(formData.tanggal_posting || getTodayStr()).slice(0, 10)
+    );
+    fd.append('status', formData.status || 'Published');
+
+    if (gambarFile) {
+      fd.append('gambar_file', gambarFile);
+    } else if (hapusGambar) {
+      fd.append('hapus_gambar', 'true');
+    } else {
+      fd.append('gambar', formData.gambar.trim());
+    }
 
     try {
       const url = isEditMode ? `${API_URL}/${formData.id_artikel}` : API_URL;
@@ -250,29 +1055,40 @@ export default function TipsArtikel() {
 
       const response = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: fd
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        alert(result.message || 'Gagal menyimpan artikel');
+        alert(
+          result.error ||
+            result.message ||
+            `Gagal menyimpan artikel (HTTP ${response.status})`
+        );
         return;
       }
 
-      if (isEditMode) {
-        setArtikelData((prev) =>
-          prev.map((item) =>
-            item.id_artikel === formData.id_artikel ? result.data : item
-          )
-        );
+      if (result.data) {
+        if (isEditMode) {
+          setArtikelData((prev) =>
+            prev.map((item) =>
+              item.id_artikel === formData.id_artikel ? result.data : item
+            )
+          );
+        } else {
+          setArtikelData((prev) => [result.data, ...prev]);
+        }
       } else {
-        setArtikelData((prev) => [result.data, ...prev]);
+        await fetchArtikel();
       }
 
+      setGambarFile(null);
+      setHapusGambar(false);
       setIsAddEditOpen(false);
     } catch (error) {
-      alert('Terjadi kesalahan koneksi ke server backend.');
+      alert(
+        `Terjadi kesalahan koneksi ke server backend (${API_URL}). Pastikan Express berjalan dan route sudah benar.`
+      );
       console.error(error);
     } finally {
       setIsSubmitting(false);
@@ -288,9 +1104,13 @@ export default function TipsArtikel() {
         method: 'DELETE',
       });
 
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const result = await response.json();
-        alert(result.message || 'Gagal menghapus artikel');
+        alert(
+          result.error ||
+            result.message ||
+            `Gagal menghapus artikel (HTTP ${response.status})`
+        );
         return;
       }
 
@@ -303,12 +1123,15 @@ export default function TipsArtikel() {
       setIsDeleteOpen(false);
       setSelectedArtikel(null);
     } catch (error) {
-      alert('Terjadi kesalahan koneksi ke server backend.');
+      alert(`Terjadi kesalahan koneksi ke server backend (${API_URL}).`);
       console.error(error);
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // Sumber gambar preview aktif di modal Add/Edit
+  const activeModalPreview = gambarPreview || (!hapusGambar ? getImageUrl(formData.gambar) : '');
 
   return (
     <div className="flex flex-col h-screen bg-slate-50 font-sans text-slate-800 overflow-hidden">
@@ -536,11 +1359,11 @@ export default function TipsArtikel() {
                           </td>
                           <td className="p-4">
                             <div className="flex items-center space-x-3">
-                              <div
-                                className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 font-extrabold text-[10px] tracking-tight ${katStyle.box}`}
-                              >
-                                {katStyle.short}
-                              </div>
+                              <ArtikelThumbnail
+                                gambar={item.gambar}
+                                alt={item.judul}
+                                katStyle={katStyle}
+                              />
                               <div>
                                 <p className="font-bold text-slate-900 text-xs md:text-sm leading-snug">
                                   {item.judul}
@@ -667,7 +1490,7 @@ export default function TipsArtikel() {
       {/* ==================== 1. MODAL TAMBAH / EDIT ARTIKEL ==================== */}
       {isAddEditOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
             <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
               <div>
                 <h3 className="text-base md:text-lg font-black text-slate-900">
@@ -682,7 +1505,7 @@ export default function TipsArtikel() {
               <button
                 type="button"
                 onClick={() => setIsAddEditOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -774,7 +1597,7 @@ export default function TipsArtikel() {
                   />
                 </div>
 
-                <div>
+                <div className="md:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
                     Tanggal Posting <span className="text-red-500">*</span>
                   </label>
@@ -784,22 +1607,115 @@ export default function TipsArtikel() {
                     required
                     value={formData.tanggal_posting}
                     onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full md:w-1/2 px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Nama File / URL Gambar Sampul
-                  </label>
-                  <input
-                    type="text"
-                    name="gambar"
-                    placeholder="Contoh: cv-ats.jpg atau https://..."
-                    value={formData.gambar}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                {/* CRUD FOTO SAMPUL */}
+                <div className="md:col-span-2 space-y-2.5 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="font-bold text-slate-700 flex items-center gap-1.5">
+                      <ImageIcon className="w-4 h-4 text-blue-600" />
+                      <span>Foto Sampul Artikel</span>
+                    </label>
+                    <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setGambarMode('upload')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                          gambarMode === 'upload'
+                            ? 'bg-[#1b439c] text-white'
+                            : 'text-slate-500 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Upload className="w-3 h-3" /> Upload File
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGambarMode('url')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                          gambarMode === 'url'
+                            ? 'bg-[#1b439c] text-white'
+                            : 'text-slate-500 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Link2 className="w-3 h-3" /> Link URL
+                      </button>
+                    </div>
+                  </div>
+
+                  {gambarMode === 'upload' ? (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-4 py-2.5 bg-white hover:bg-blue-50 text-blue-700 border border-dashed border-blue-300 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>
+                          {gambarFile
+                            ? 'Ganti File Foto'
+                            : activeModalPreview
+                            ? 'Ganti Foto Sampul'
+                            : 'Pilih Foto dari Perangkat'}
+                        </span>
+                      </button>
+                      <span className="text-[11px] text-slate-500">
+                        {gambarFile
+                          ? `Terpilih: ${gambarFile.name} (${(gambarFile.size / 1024).toFixed(0)} KB)`
+                          : 'Format: JPG, PNG, WEBP, GIF (Maks. 5 MB)'}
+                      </span>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      name="gambar"
+                      placeholder="Tempel URL foto (contoh: https://...)"
+                      value={formData.gambar}
+                      onChange={(e) => {
+                        setGambarFile(null);
+                        handleFormChange(e);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  )}
+
+                  {activeModalPreview && (
+                    <div className="relative inline-block mt-1">
+                      <img
+                        src={activeModalPreview}
+                        alt="Pratinjau Sampul"
+                        className="h-36 w-auto max-w-full rounded-xl border border-slate-200 object-cover bg-white shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRemoveFormFoto}
+                        title="Hapus Foto"
+                        className="mt-2 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus Foto</span>
+                      </button>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        {gambarFile
+                          ? 'Foto baru siap diunggah saat disimpan.'
+                          : 'Foto saat ini akan dipertahankan jika tidak diganti.'}
+                      </p>
+                    </div>
+                  )}
+
+                  {hapusGambar && !activeModalPreview && (
+                    <p className="text-[11px] text-amber-700 font-semibold">
+                      Foto akan dihapus dari server dan database saat perubahan disimpan.
+                    </p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
@@ -817,18 +1733,18 @@ export default function TipsArtikel() {
                   />
                 </div>
 
+                {/* EDITOR ISI ARTIKEL GAYA WORD / DOCS */}
                 <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-slate-700 mb-1.5">
                     Isi Lengkap Artikel <span className="text-red-500">*</span>
                   </label>
-                  <textarea
-                    name="isi_artikel"
-                    rows="5"
-                    required
-                    placeholder="Tuliskan isi lengkap artikel edukasi di sini..."
+                  <RichTextEditor
+                    key={editorKey}
                     value={formData.isi_artikel}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    onChange={(html) =>
+                      setFormData((prev) => ({ ...prev, isi_artikel: html }))
+                    }
+                    placeholder="Tuliskan isi lengkap artikel di sini. Blok teks lalu gunakan toolbar di atas untuk ubah font, ukuran, tebal, miring, warna, atau daftar..."
                   />
                 </div>
               </div>
@@ -837,14 +1753,14 @@ export default function TipsArtikel() {
                 <button
                   type="button"
                   onClick={() => setIsAddEditOpen(false)}
-                  className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                  className="px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 disabled:opacity-60 text-white font-bold rounded-xl transition-colors shadow-sm"
+                  className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 disabled:opacity-60 text-white font-bold rounded-xl transition-colors shadow-sm cursor-pointer"
                 >
                   {isSubmitting
                     ? 'Menyimpan...'
@@ -861,7 +1777,7 @@ export default function TipsArtikel() {
       {/* ==================== 2. MODAL DETAIL ARTIKEL ==================== */}
       {isDetailOpen && selectedArtikel && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
             <div className="p-5 border-b border-slate-100 flex justify-between items-start gap-3 bg-slate-50/50">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
@@ -881,13 +1797,40 @@ export default function TipsArtikel() {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 md:p-6 space-y-4 text-xs text-slate-700 max-h-[70vh] overflow-y-auto">
+            <div className="p-5 md:p-6 space-y-4 text-xs text-slate-700 max-h-[72vh] overflow-y-auto">
+              {/* Preview Foto Sampul + Aksi Hapus Foto Langsung */}
+              {selectedArtikel.gambar && !detailImgError && (
+                <div className="space-y-2">
+                  <img
+                    src={getImageUrl(selectedArtikel.gambar)}
+                    alt={selectedArtikel.judul}
+                    onError={() => setDetailImgError(true)}
+                    className="w-full max-h-60 object-cover rounded-xl border border-slate-200 bg-slate-100"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="truncate flex items-center gap-1">
+                      <Tag className="w-3.5 h-3.5 shrink-0" />
+                      <span className="font-mono truncate">{selectedArtikel.gambar}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => handleDeleteDetailFoto(selectedArtikel)}
+                      className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-60 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Hapus Foto</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-slate-400 flex-shrink-0" />
@@ -922,20 +1865,14 @@ export default function TipsArtikel() {
               </div>
 
               <div>
-                <p className="font-bold text-slate-900 mb-1">Isi Lengkap Konten</p>
-                <p className="text-slate-600 leading-relaxed whitespace-pre-line">
-                  {selectedArtikel.isi_artikel}
-                </p>
+                <p className="font-bold text-slate-900 mb-1.5">Isi Lengkap Konten</p>
+                <div
+                  className={`p-4 bg-white border border-slate-200 rounded-xl text-sm ${RICH_CONTENT_CLASSES}`}
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeArticleHtml(selectedArtikel.isi_artikel)
+                  }}
+                />
               </div>
-
-              {selectedArtikel.gambar && (
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                  <Tag className="w-3.5 h-3.5" />
-                  <span>
-                    File Gambar: <strong className="font-mono">{selectedArtikel.gambar}</strong>
-                  </span>
-                </div>
-              )}
             </div>
 
             <div className="p-4 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center">
@@ -945,7 +1882,7 @@ export default function TipsArtikel() {
                   setIsDetailOpen(false);
                   handleOpenEditModal(selectedArtikel);
                 }}
-                className="px-4 py-2 border border-slate-200 rounded-xl font-bold text-slate-700 hover:bg-slate-100 flex items-center space-x-1.5 transition-colors"
+                className="px-4 py-2 border border-slate-200 rounded-xl font-bold text-slate-700 hover:bg-slate-100 flex items-center space-x-1.5 transition-colors cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit Artikel</span>
@@ -953,7 +1890,7 @@ export default function TipsArtikel() {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors"
+                className="px-5 py-2 bg-[#1b439c] hover:bg-blue-800 text-white font-bold rounded-xl transition-colors cursor-pointer"
               >
                 Tutup
               </button>
@@ -975,23 +1912,22 @@ export default function TipsArtikel() {
             </h3>
             <p className="text-xs text-slate-500 mb-6">
               Apakah Anda yakin ingin menghapus artikel{' '}
-              <strong className="text-slate-800">{selectedArtikel.judul}</strong>? Data yang
-              telah dihapus tidak dapat dipulihkan.
+              <strong className="text-slate-800">{selectedArtikel.judul}</strong>? Artikel beserta file fotonya akan dihapus permanen.
             </p>
 
             <div className="flex items-center space-x-3 justify-center">
               <button
                 type="button"
                 onClick={() => setIsDeleteOpen(false)}
-                className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 w-full transition-colors"
+                className="px-4 py-2.5 rounded-xl font-bold text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 w-full transition-colors cursor-pointer"
               >
-                Batals
+                Batal
               </button>
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleDeleteConfirm}
-                className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 w-full transition-colors shadow-sm"
+                className="px-4 py-2.5 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 w-full transition-colors shadow-sm cursor-pointer"
               >
                 {isSubmitting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
